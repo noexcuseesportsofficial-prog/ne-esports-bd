@@ -52,6 +52,30 @@ async function requireActiveMethod(method) {
     throw new Error(slot + ' এখন চালু নেই / ' + slot + ' is not available right now');
   return slot;
 }
+const CUSTOMIZE_DEFAULTS = { supportEnabled: true, leaderboardEnabled: true, referEnabled: true, giftEnabled: true,
+  announcementsEnabled: true, maintenance: false, maintenanceMessage: '',
+  headlineBn: '#১ গেমিং প্ল্যাটফর্ম', headlineEn: '#1 Gaming Platform',
+  taglineBn: 'খেলুন • জিতুন • উপভোগ করুন', taglineEn: 'Play • Win • Enjoy',
+  downloadTextBn: 'অ্যাপ ডাউনলোড করুন', downloadTextEn: 'Download the App', rulesText: '',
+  statDownloads: true, statPlayers: true, statSupport: true, statModes: true, disabledModes: [] };
+async function getCustomize() {
+  const row = await one("SELECT value FROM settings WHERE key='customize'");
+  let saved = {}; try { saved = JSON.parse((row && row.value) || '{}'); } catch {}
+  const cz = { ...CUSTOMIZE_DEFAULTS, ...saved };
+  cz.disabledModes = Array.isArray(cz.disabledModes) ? cz.disabledModes.filter(m => MODES.includes(m)) : [];
+  return cz;
+}
+async function guardMaintenance(req) {
+  const cz = await getCustomize();
+  if (cz.maintenance && !(req.user && (req.user.role === 'admin' || req.user.role === 'owner')))
+    throw new Error(cz.maintenanceMessage || 'মেইনটেন্যান্স চলছে, কিছুক্ষণ পর আবার চেষ্টা করুন / Maintenance in progress, please try again later');
+  return cz;
+}
+async function getSupport() {
+  const rows = await q("SELECT key,value FROM settings WHERE key IN ('support_label','support_url')");
+  const m = {}; for (const r of rows) m[r.key] = r.value;
+  return { label: m.support_label || '', url: m.support_url || '' };
+}
 const LEVELS = [[0,'Rookie'],[100,'Fighter'],[300,'Elite'],[700,'Pro'],[1500,'Master'],[3000,'Legend'],[6000,'Mythic']];
 
 /* ---------------- DB layer (Postgres in prod, SQLite locally) ---------------- */
@@ -127,6 +151,7 @@ async function initDb() {
     await q("INSERT INTO settings(key,value) VALUES('winning_backfill_v1','1')");
   }
   await ensurePaymentSlots();
+  try { await q("INSERT INTO settings(key,value) VALUES('apk_downloads','0') ON CONFLICT(key) DO NOTHING"); } catch {}
 }
 const now = () => new Date().toISOString();
 async function audit(actor, action, detail = '') { try { await q('INSERT INTO audit(actor_id,action,detail,created_at) VALUES(?,?,?,?)', [actor || null, action, String(detail).slice(0, 500), now()]); } catch {} }
@@ -226,6 +251,19 @@ async function verifyOtp(userId, purpose, code) {
 /* ---------------- app ---------------- */
 const app = express();
 app.use(express.json({ limit: '2mb' }));
+/* Latest APK only — count real downloads in settings.apk_downloads */
+app.use(async (req, res, next) => {
+  let p = req.path; try { p = decodeURIComponent(req.path); } catch {}
+  if (p !== '/NE ESPORTS BD App.apk' && p !== '/ne-esports-bd.apk') return next();
+  const range = req.headers.range || '';
+  if (req.method === 'GET' && (!range || /^bytes=0-/.test(range))) {
+    try {
+      await q("INSERT INTO settings(key,value) VALUES('apk_downloads','0') ON CONFLICT(key) DO NOTHING");
+      await q("UPDATE settings SET value=CAST(CAST(value AS INTEGER)+1 AS TEXT) WHERE key='apk_downloads'");
+    } catch (e) { console.error('download counter', e.message); }
+  }
+  res.download(path.join(__dirname, 'NE ESPORTS BD App.apk'), 'NE ESPORTS BD App.apk');
+});
 app.use(express.static(__dirname));
 app.get('/health', (req, res) => res.json({ ok: true, app: 'NE ESPORTS BD', db: pgPool ? 'postgres' : 'sqlite-local' }));
 const wrap = fn => (req, res) => fn(req, res).catch(e => { console.error(e); res.status(400).json({ error: e.message || 'Error' }); });
@@ -245,6 +283,8 @@ app.get('/api/state', wrap(async (req, res) => {
     t.results = parts.filter(e => e.position).sort((a,b)=>a.position-b.position)
       .map(e => ({ username: e.username, gameNames: String(e.game_names||'').split('\n').filter(Boolean), position: e.position, kills: e.kills, paid: e.paid }));
   }
+  const czPre = await getCustomize();
+  for (let i = tournaments.length - 1; i >= 0; i--) if (czPre.disabledModes.includes(canonicalMode(tournaments[i].mode))) tournaments.splice(i, 1);
   const leaderboard = await q("SELECT username,name,verified_winnings,wins,matches FROM users WHERE verified=1 ORDER BY verified_winnings DESC, wins DESC LIMIT 20");
   const modeCounts = {};
   for (const m of MODES) modeCounts[m] = 0;
@@ -270,12 +310,16 @@ app.get('/api/state', wrap(async (req, res) => {
   const players = await one('SELECT COUNT(*) AS c FROM users WHERE verified=1');
   const matches = await one('SELECT COUNT(*) AS c FROM tournaments');
   const paid = await one("SELECT COALESCE(SUM(amount),0) AS s FROM transactions WHERE type IN ('prize','kill') AND status='completed'");
+  const dl = await one("SELECT value FROM settings WHERE key='apk_downloads'");
+  const sup = await getSupport();
+  const cz = await getCustomize();
   const winners = await q(`SELECT u.username, e.position, e.kills, t.name AS tournament FROM entries e
     JOIN users u ON u.id=e.user_id JOIN tournaments t ON t.id=e.tournament_id
     WHERE e.position IS NOT NULL ORDER BY e.id DESC LIMIT 10`);
-  res.json({ modes: MODES, modeCounts, tournaments, leaderboard, leaderboardWeekly, leaderboardMonthly, leaderboardLifetime,
-    referLeaderboard: referLeaderboard.map(r => ({ username: r.username, name: r.name, referrals: Number(r.referrals), earned: Number(r.earned) })), announcements, paymentMethods, winners,
-    counters: { players: Number(players.c), tournaments: Number(matches.c), prizePaid: Number(paid.s) } });
+  const enabledModes = MODES.filter(m => !cz.disabledModes.includes(m));
+  res.json({ modes: enabledModes, modeCounts, tournaments, leaderboard: cz.leaderboardEnabled ? leaderboard : [], leaderboardWeekly: cz.leaderboardEnabled ? leaderboardWeekly : [], leaderboardMonthly: cz.leaderboardEnabled ? leaderboardMonthly : [], leaderboardLifetime: cz.leaderboardEnabled ? leaderboardLifetime : [],
+    referLeaderboard: cz.referEnabled ? referLeaderboard.map(r => ({ username: r.username, name: r.name, referrals: Number(r.referrals), earned: Number(r.earned) })) : [], announcements: cz.announcementsEnabled ? announcements : [], paymentMethods, winners, support: (cz.supportEnabled && sup.url) ? sup : null, customize: cz,
+    counters: { players: Number(players.c), tournaments: Number(matches.c), prizePaid: Number(paid.s), downloads: Number((dl && dl.value) || 0), modes: enabledModes.length } });
 }));
 
 /* ---- auth ---- */
@@ -289,7 +333,7 @@ app.post('/api/signup', wrap(async (req, res) => {
   if (await one('SELECT id FROM users WHERE email_key=?', [ek])) throw new Error('An account already exists with this email. Please log in. / এই ইমেইলে আগেই অ্যাকাউন্ট আছে, লগইন করুন।');
   if (await one('SELECT id FROM users WHERE username_lc=?', [String(username).toLowerCase()])) throw new Error('Username already taken / এই ইউজারনেম আগেই নেওয়া হয়েছে');
   let referrer = null;
-  if (referralCode) {
+  if (referralCode && (await getCustomize()).referEnabled) {
     referrer = await one('SELECT id FROM users WHERE referral_code=?', [String(referralCode).trim().toUpperCase()]);
     if (!referrer) throw new Error('Invalid referral code / ভুল রেফারেল কোড');
   }
@@ -387,7 +431,9 @@ app.post('/api/profile', auth, wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 app.post('/api/join', auth, wrap(async (req, res) => {
+  const cz = await guardMaintenance(req);
   const t = await one('SELECT * FROM tournaments WHERE id=?', [Number(req.body.tournamentId)]);
+  if (t && cz.disabledModes.includes(canonicalMode(t.mode))) throw new Error('এই মোড এখন বন্ধ আছে / This mode is currently disabled');
   if (!t || t.status !== 'open') throw new Error('Registration closed / রেজিস্ট্রেশন বন্ধ');
   const teamSize = Number(req.body.teamSize || 1);
   if (![1,2,4].includes(teamSize)) throw new Error('Solo, Duo বা Squad বেছে নিন / Choose Solo, Duo or Squad');
@@ -413,7 +459,7 @@ app.post('/api/join', auth, wrap(async (req, res) => {
   const teamLabel = teamSize === 1 ? 'Solo' : teamSize === 2 ? 'Duo' : 'Squad';
   await ledger(req.user.id, 'entry', -totalFee, 'completed', t.name, teamLabel + ': ' + gameNames.join(', '));
   // Referral commission: 1% of total entry fee to referrer (idempotent per entry)
-  if (fresh.referred_by && totalFee > 0) {
+  if (cz.referEnabled && fresh.referred_by && totalFee > 0) {
     const refKey = 'referral-entry:' + t.id + ':' + req.user.id;
     if (!await one("SELECT id FROM transactions WHERE type='referral' AND ref=?", [refKey])) {
       const commission = Math.round(totalFee * 0.01 * 100) / 100;
@@ -426,6 +472,7 @@ app.post('/api/join', auth, wrap(async (req, res) => {
   res.json({ ok: true, teamSize, totalFee, gameNames });
 }));
 app.post('/api/deposit', auth, wrap(async (req, res) => {
+  await guardMaintenance(req);
   const { method, amount, sender, trxid, screenshot } = req.body || {};
   if (!(Number(amount) > 0) || !method || !sender || !trxid) throw new Error('সব তথ্য দিন / Fill deposit details');
   const slot = await requireActiveMethod(method);
@@ -435,6 +482,7 @@ app.post('/api/deposit', auth, wrap(async (req, res) => {
   res.json({ ok: true, message: 'Deposit request sent / ডিপোজিট রিকোয়েস্ট পাঠানো হয়েছে' });
 }));
 app.post('/api/withdraw', auth, wrap(async (req, res) => {
+  await guardMaintenance(req);
   const { method, amount, number } = req.body || {};
   const amt = Number(amount);
   if (!(amt > 0) || !method || !number) throw new Error('সব তথ্য দিন');
@@ -455,6 +503,8 @@ app.post('/api/withdraw', auth, wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 app.post('/api/gift', auth, wrap(async (req, res) => {
+  const czGift = await guardMaintenance(req);
+  if (!czGift.giftEnabled) throw new Error('গিফট অপশন এখন বন্ধ আছে / Gift is currently disabled');
   const amt = Number(req.body.amount);
   const target = String(req.body.to || '').trim();
   if (!(amt > 0) || !target) throw new Error('সব তথ্য দিন / Fill gift details');
@@ -491,6 +541,8 @@ app.get('/api/admin/state', auth, adminOnly, wrap(async (req, res) => {
     tickets: await q('SELECT t.*, u.username FROM tickets t JOIN users u ON u.id=t.user_id ORDER BY t.id DESC LIMIT 50'),
     paymentMethods: (await q('SELECT * FROM payment_methods')).filter(m => PAYMENT_SLOTS.includes(m.name)).sort((a,b) => PAYMENT_SLOTS.indexOf(a.name) - PAYMENT_SLOTS.indexOf(b.name)),
     announcements: await q('SELECT * FROM announcements ORDER BY id DESC'),
+    support: await getSupport(),
+    customize: await getCustomize(), allModes: MODES,
     audit: req.user.role === 'owner' ? await q('SELECT * FROM audit ORDER BY id DESC LIMIT 100') : [] });
 }));
 app.post('/api/admin/tournament', auth, adminOnly, wrap(async (req, res) => {
@@ -580,6 +632,29 @@ app.post('/api/admin/payment-method', auth, ownerOnly, wrap(async (req, res) => 
   await q('UPDATE payment_methods SET number=?, instructions=?, active=? WHERE name=?', [number, instructions, active, slot]);
   await audit(req.user.id, 'payment_method', slot + (active ? ' active' : ' inactive'));
   res.json({ ok: true, slot, active: !!active });
+}));
+app.post('/api/admin/customize', auth, adminOnly, wrap(async (req, res) => {
+  const b = req.body || {}; const cur = await getCustomize(); const cz = { ...cur };
+  for (const k of ['supportEnabled','leaderboardEnabled','referEnabled','giftEnabled','announcementsEnabled','maintenance','statDownloads','statPlayers','statSupport','statModes'])
+    if (k in b) cz[k] = !!b[k];
+  for (const k of ['maintenanceMessage','headlineBn','headlineEn','taglineBn','taglineEn','downloadTextBn','downloadTextEn','rulesText'])
+    if (k in b) cz[k] = String(b[k] || '').slice(0, k === 'rulesText' ? 4000 : 300);
+  if (Array.isArray(b.disabledModes)) cz.disabledModes = b.disabledModes.filter(m => MODES.includes(m));
+  await q('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', ['customize', JSON.stringify(cz)]);
+  await audit(req.user.id, 'customize', JSON.stringify(cz).slice(0, 400));
+  res.json({ ok: true, customize: cz });
+}));
+app.post('/api/admin/support', auth, adminOnly, wrap(async (req, res) => {
+  const b = req.body || {};
+  let label = String(b.label || '').trim().slice(0, 60);
+  let url = String(b.url || '').trim().slice(0, 500);
+  if (b.action === 'remove') { label = ''; url = ''; }
+  if (url && !/^(https?:\/\/|tel:|mailto:)/i.test(url))
+    throw new Error('সাপোর্ট লিংক https:// দিয়ে শুরু হতে হবে / Support link must start with https://');
+  for (const [k, v] of [['support_label', label], ['support_url', url]])
+    await q('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', [k, v]);
+  await audit(req.user.id, 'support_config', url ? label + ' ' + url : 'removed');
+  res.json({ ok: true, support: url ? { label, url } : null });
 }));
 app.post('/api/admin/announcement', auth, adminOnly, wrap(async (req, res) => {
   await q('INSERT INTO announcements(title,body,active,created_at) VALUES(?,?,1,?)', [req.body.title, req.body.body, now()]);

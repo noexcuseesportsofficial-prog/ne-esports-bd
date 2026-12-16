@@ -8,7 +8,7 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferr
 const T = {
   bn: { home:'হোম', tournaments:'টুর্নামেন্ট', ranking:'র‍্যাংকিং', wallet:'ওয়ালেট', profile:'প্রোফাইল', login:'লগইন', register:'রেজিস্ট্রেশন',
     download:'অ্যাপ ডাউনলোড করুন', join:'টুর্নামেন্টে জয়েন করুন', leaderboard:'লিডারবোর্ড দেখুন', how:'কীভাবে খেলবেন',
-    step1:'অ্যাপ ইনস্টল করুন', step1d:'নিচের বাটনে চাপ দিয়ে APK ডাউনলোড করে ফোনে ইনস্টল করুন।',
+    step1:'অ্যাপ ইনস্টল করুন', step1d:'উপরের বাটনে চাপ দিয়ে APK ডাউনলোড করে ফোনে ইনস্টল করুন।',
     step2:'অ্যাকাউন্ট খুলুন', step2d:'নাম, ইউজারনেম, Gmail আর মোবাইল নম্বর দিয়ে অ্যাকাউন্ট খুলুন, Gmail-এর কোড দিয়ে verify করুন।',
     step3:'টাকা যোগ করুন', step3d:'চালু পেমেন্ট মেথডে টাকা পাঠিয়ে TrxID দিন, অ্যাডমিন যাচাই করে ওয়ালেটে যোগ করবেন।',
     step4:'ম্যাচ খেলুন ও জিতুন', step4d:'টুর্নামেন্টে জয়েন করুন, রুম আইডি পেয়ে খেলুন, জিতলে প্রাইজ ওয়ালেটে যাবে।',
@@ -26,7 +26,7 @@ const T = {
     install:'অ্যাপ ডাউনলোড করুন (APK)', faq:'সাধারণ প্রশ্ন', rank:'র‍্যাংক', winnings:'Verified জয়', level:'লেভেল' },
   en: { home:'Home', tournaments:'Tournaments', ranking:'Ranking', wallet:'Wallet', profile:'Profile', login:'Login', register:'Register',
     download:'Download the App', join:'Join Tournament', leaderboard:'View Leaderboard', how:'How to Play',
-    step1:'Install the app', step1d:'Tap the button below to download the APK and install it on your phone.',
+    step1:'Install the app', step1d:'Tap the button above to download the APK and install it on your phone.',
     step2:'Create account', step2d:'Register with name, username, Gmail and mobile, then verify with the Gmail code.',
     step3:'Add money', step3d:'Send money via an available payment method, submit the TrxID, admin verifies and credits your wallet.',
     step4:'Play & win', step4d:'Join a tournament, get the room ID, play, and prizes go to your wallet.',
@@ -57,7 +57,7 @@ function setLang(l) { lang = l; localStorage.setItem('lang', l); render(); }
 $('#langBn').onclick = () => setLang('bn'); $('#langEn').onclick = () => setLang('en');
 
 function navHtml() {
-  const items = [['home', t('home')], ['tournaments', t('tournaments')], ['ranking', t('ranking')]];
+  const items = [['modes', 'Modes'], ['tournaments', t('tournaments')], ['ranking', t('ranking')]];
   if (me) items.push(['wallet', t('wallet')], ['profile', t('profile')]);
   if (me && (me.user.role === 'admin' || me.user.role === 'owner')) items.push(['admin', t('admin')]);
   if (!me) items.push(['login', t('login')], ['register', t('register')]);
@@ -178,13 +178,13 @@ async function doVerify() {
       page = 'login'; render(); toast('✅'); return;
     }
     const r = await api('/api/verify-otp', { method: 'POST', body: { userId: otpCtx.userId, purpose: otpCtx.purpose, code: $('#f_code').value } });
-    token = r.token; localStorage.setItem('token', token); await load(); page = 'home'; render();
+    token = r.token; localStorage.setItem('token', token); await load(); page = 'modes'; render();
   } catch (e) { toast(e.message); }
 }
 async function doResend() {
   try { await api('/api/resend-otp', { method: 'POST', body: otpCtx }); toast('✅'); } catch (e) { toast(e.message); }
 }
-async function doLogout() { try { await api('/api/logout', { method: 'POST' }); } catch {} token = ''; localStorage.removeItem('token'); me = null; page = 'home'; render(); }
+async function doLogout() { try { await api('/api/logout', { method: 'POST' }); } catch {} token = ''; localStorage.removeItem('token'); me = null; page = 'login'; render(); }
 
 function walletPage() {
   const methods = state.paymentMethods || [];
@@ -290,6 +290,42 @@ async function adminPage() {
       <span class="badge">${m.active && m.number ? L('প্লেয়াররা দেখছে', 'Visible to players') : L('প্লেয়ারদের কাছে লুকানো', 'Hidden from players')}</span>
     </div>`; }).join('')}
     <h3>Test Email</h3><button class="btn small" onclick="testEmail()">Send test email to me</button></div>` : ''}
+  <div class="card"><h3>🎛 ${L('সাজানো / কাস্টমাইজ (সব অপশনাল)', 'Customize (everything optional)')}</h3>
+    <p class="muted">${L('যা চালু রাখবেন প্লেয়াররা শুধু সেটাই দেখবে। বন্ধ করলে লুকিয়ে যাবে, পরে আবার চালু করা যাবে — কিছুই আটকে থাকবে না। পেমেন্ট মেথড (bKash/Nagad/Rocket) উপরের Payment Methods অংশ থেকে, সাপোর্ট লিংক নিচের অংশ থেকে বদলানো যায়।', 'Players only see what you keep ON. Turn anything off to hide it, turn it back on anytime — nothing is stuck. Payment methods are in the Payment Methods section above, support link below.')}</p>
+    ${(() => { const c = a.customize || {}; const tg = (k, label) => `<label class="czToggle"><input type="checkbox" id="cz_${k}" ${c[k] === false ? '' : 'checked'}> ${label}</label>`;
+      const tgOff = (k, label) => `<label class="czToggle"><input type="checkbox" id="cz_${k}" ${c[k] ? 'checked' : ''}> ${label}</label>`;
+      return `<div class="czGrid">
+      ${tg('supportEnabled', L('সাপোর্ট বাটন', 'Support button'))}
+      ${tg('leaderboardEnabled', L('লিডারবোর্ড', 'Leaderboard'))}
+      ${tg('referEnabled', L('রেফার ও আয়', 'Refer & Earn'))}
+      ${tg('giftEnabled', L('গিফট', 'Gift'))}
+      ${tg('announcementsEnabled', L('ঘোষণা', 'Announcements'))}
+      ${tg('statDownloads', L('ওয়েবসাইটে ডাউনলোড সংখ্যা কার্ড', 'Website Downloads card'))}
+      ${tg('statPlayers', L('ওয়েবসাইটে প্লেয়ার সংখ্যা কার্ড', 'Website Players card'))}
+      ${tg('statSupport', L('ওয়েবসাইটে ২৪/৭ সাপোর্ট কার্ড', 'Website 24/7 Support card'))}
+      ${tg('statModes', L('ওয়েবসাইটে মোড সংখ্যা কার্ড', 'Website Modes card'))}
+      ${tgOff('maintenance', '🛠 ' + L('মেইনটেন্যান্স মোড (প্লেয়ারদের জন্য অ্যাপ বন্ধ)', 'Maintenance mode (app closed for players)'))}
+      </div>
+      <label>${L('মেইনটেন্যান্স বার্তা', 'Maintenance message')}</label><input id="cz_maintenanceMessage" value="${esc(c.maintenanceMessage || '')}" placeholder="${L('কিছুক্ষণ পর আবার চেষ্টা করুন', 'Please try again later')}">
+      <label>${L('ওয়েবসাইটের বড় লেখা (বাংলা)', 'Website headline (Bengali)')}</label><input id="cz_headlineBn" value="${esc(c.headlineBn || '')}">
+      <label>${L('ওয়েবসাইটের বড় লেখা (English)', 'Website headline (English)')}</label><input id="cz_headlineEn" value="${esc(c.headlineEn || '')}">
+      <label>${L('ট্যাগলাইন (বাংলা)', 'Tagline (Bengali)')}</label><input id="cz_taglineBn" value="${esc(c.taglineBn || '')}">
+      <label>${L('ট্যাগলাইন (English)', 'Tagline (English)')}</label><input id="cz_taglineEn" value="${esc(c.taglineEn || '')}">
+      <label>${L('ডাউনলোড বাটনের লেখা (বাংলা)', 'Download button text (Bengali)')}</label><input id="cz_downloadTextBn" value="${esc(c.downloadTextBn || '')}">
+      <label>${L('ডাউনলোড বাটনের লেখা (English)', 'Download button text (English)')}</label><input id="cz_downloadTextEn" value="${esc(c.downloadTextEn || '')}">
+      <label>${L('নিয়মকানুনের লেখা (খালি রাখলে ডিফল্ট নিয়ম দেখাবে)', 'Rules text (empty = default rules)')}</label>
+      <textarea id="cz_rulesText" rows="4">${esc(c.rulesText || '')}</textarea>
+      <div class="menuLabel">${L('মোড চালু/বন্ধ (বন্ধ মোড প্লেয়াররা দেখবে না)', 'Modes on/off (disabled modes are hidden from players)')}</div>
+      <div class="czGrid">${(a.allModes || []).map((m, i) => `<label class="czToggle"><input type="checkbox" id="cz_mode_${i}" data-mode="${esc(m)}" ${(c.disabledModes || []).includes(m) ? '' : 'checked'}> ${esc(m)}</label>`).join('')}</div>
+      <button class="btn" onclick="saveCustomize()">${L('সাজানো সেভ করুন', 'Save Customize')}</button>`; })()}
+  </div>
+  <div class="card"><h3>${L('সাপোর্ট অপশন (অপশনাল)', 'Support Option (optional)')}</h3>
+    <p class="muted">${L('Telegram/WhatsApp/Facebook সাপোর্ট লিংক বসালে প্লেয়াররা প্রোফাইলে সাপোর্ট বাটন দেখবে। লিংক না দিলে বা রিমুভ করলে বাটন দেখাবে না, পরে যেকোনো সময় যোগ করা যাবে।', 'Set a Telegram/WhatsApp/Facebook support link and players will see a Support button in their profile. No link or removed = button hidden; add it anytime later.')}</p>
+    <input id="sup_label" placeholder="${L('বাটনের লেখা (যেমন: Telegram Support)', 'Button label (e.g. Telegram Support)')}" value="${esc((a.support && a.support.label) || '')}">
+    <input id="sup_url" placeholder="https://t.me/yourusername" value="${esc((a.support && a.support.url) || '')}">
+    <button class="btn small" onclick="saveSupport()">${L('সেভ', 'Save')}</button>
+    <button class="btn small danger" onclick="saveSupport(true)">${L('রিমুভ', 'Remove')}</button>
+    <span class="badge">${(a.support && a.support.url) ? L('প্লেয়াররা দেখছে', 'Visible to players') : L('প্লেয়ারদের কাছে লুকানো', 'Hidden from players')}</span></div>
   <div class="card"><h3>Announcement</h3><input id="ann_t" placeholder="Title"><textarea id="ann_b" rows="2"></textarea>
     <button class="btn small" onclick="postAnn()">Publish</button></div>
   <div class="card"><h3>Players</h3><table>${a.players.map(p => `<tr><td>${esc(p.player_id)}</td><td>@${esc(p.username)}</td><td><span class="badge ${p.role}">${p.role}</span></td><td>৳${p.balance}</td><td>${esc(p.status)}</td></tr>`).join('')}</table></div>
@@ -315,18 +351,32 @@ async function removePm(slot) {
   try { await api('/api/admin/payment-method', { method: 'POST', body: { slot, action: 'remove' } });
     toastOk(slot + L(' রিমুভ হয়েছে', ' removed')); refreshAdmin(); } catch (e) { toastErr(e.message); } }
 async function testEmail() { try { await api('/api/admin/test-email', { method: 'POST', body: {} }); toast('✅'); } catch (e) { toast(e.message); } }
+async function saveCustomize() {
+  const body = {};
+  for (const k of ['supportEnabled','leaderboardEnabled','referEnabled','giftEnabled','announcementsEnabled','maintenance','statDownloads','statPlayers','statSupport','statModes'])
+    body[k] = $('#cz_' + k).checked;
+  for (const k of ['maintenanceMessage','headlineBn','headlineEn','taglineBn','taglineEn','downloadTextBn','downloadTextEn','rulesText'])
+    body[k] = $('#cz_' + k).value;
+  body.disabledModes = [...document.querySelectorAll('[id^="cz_mode_"]')].filter(x => !x.checked).map(x => x.dataset.mode);
+  try { await api('/api/admin/customize', { method: 'POST', body }); toastOk(L('সাজানো সেভ হয়েছে', 'Customize saved')); refreshAdmin(); }
+  catch (e) { toastErr(e.message); }
+}
+async function saveSupport(remove) {
+  try { await api('/api/admin/support', { method: 'POST', body: remove ? { action: 'remove' } : { label: $('#sup_label').value, url: $('#sup_url').value } });
+    toastOk(remove ? L('সাপোর্ট রিমুভ হয়েছে', 'Support removed') : L('সাপোর্ট সেভ হয়েছে', 'Support saved')); refreshAdmin(); } catch (e) { toastErr(e.message); } }
 async function postAnn() { try { await api('/api/admin/announcement', { method: 'POST', body: { title: $('#ann_t').value, body: $('#ann_b').value } }); toast('✅'); refreshAdmin(); } catch (e) { toast(e.message); } }
 async function replyTicket(id) { try { await api('/api/admin/reply-ticket', { method: 'POST', body: { id, reply: $('#rep_' + id).value } }); refreshAdmin(); } catch (e) { toast(e.message); } }
 
 function staticPage(p) {
   const bn = lang === 'bn';
   const bodies = {
+    rulesCustom: cz().rulesText || '',
     rules: bn ? 'প্রতিটি টুর্নামেন্টের নিয়ম ম্যাচ কার্ডে দেওয়া থাকবে। হ্যাক/চিট ব্যবহার করলে অ্যাকাউন্ট ব্যান হবে। রুম আইডি শুধু জয়েন করা প্লেয়ারদের জন্য।' : 'Each tournament rules are on its card. Hacking/cheating = ban. Room ID is only for joined players.',
     privacy: bn ? 'আপনার ইমেইল, নম্বর ও ওয়ালেটের তথ্য শুধু আপনার অ্যাকাউন্টের জন্য ব্যবহার হয়, অন্য প্লেয়াররা দেখতে পায় না।' : 'Your email, phone and wallet data are private to your account.',
     terms: bn ? 'টুর্নামেন্টে অংশ নিলে এই নিয়ম মেনে চলতে হবে। ভুল TrxID দিলে ডিপোজিট যোগ হবে না।' : 'By joining tournaments you accept these terms. Wrong TrxID deposits will not be credited.',
     help: bn ? 'সমস্যা হলে প্রোফাইল থেকে সাপোর্ট টিকিট খুলুন।' : 'Open a support ticket from your profile for help.'
   };
-  return `<div class="card"><h2>${p}</h2><p>${bodies[p] || ''}</p></div>`;
+  return `<div class="card"><h2>${p}</h2><p style="white-space:pre-line">${esc(p === 'rules' && bodies.rulesCustom ? bodies.rulesCustom : (bodies[p] || ''))}</p></div>`;
 }
 async function load(rerender = true) {
   state = await api('/api/state');
@@ -360,6 +410,7 @@ load().catch(e => { $('#app').innerHTML = '<p>' + esc(e.message) + '</p>'; });
 /* ===== UI v2: Games-Club-style structure, original NE ESPORTS BD branding ===== */
 let selectedMode = '', stmtFilter = 'all', stmtSearch = '', depositStep = 1, depositAmount = '', withdrawChannel = 'bKash', referTab = 'info', rankTab = 'weekly';
 const L = (bn, en) => lang === 'bn' ? bn : en;
+const cz = () => (state && state.customize) || {};
 const money = n => '৳' + Number(n || 0).toFixed(2).replace(/\.00$/, '');
 /* --- Toast / popup notifications --- */
 function showToast(title, msg, kind) {
@@ -405,7 +456,7 @@ function modeArt(m) {
   <text x="200" y="172" text-anchor="middle" font-size="30" font-weight="900" fill="#fff" font-family="system-ui" letter-spacing="2">${label}</text></svg>`;
 }
 function modesPage() {
-  return `<div class="pageHead"><button class="backBtn" onclick="showPage('home')">←</button><h2>${L('মোড সিলেক্ট করুন', 'Select Mode')}</h2></div>
+  return `<div class="pageHead"><h2>🎮 ${L('মোড সিলেক্ট করুন', 'Select Mode')}</h2></div>
   <div class="modeGrid">${state.modes.map(m => `<button class="modeCard" onclick="openMode('${m.replace(/'/g, "\\'")}')">${modeArt(m)}
     <div class="modeName">${esc(m.toUpperCase())}</div>
     <div class="modeCount">${(state.modeCounts && state.modeCounts[m]) || 0} ${L('টা ম্যাচ আছে', 'matches available')}</div></button>`).join('')}</div>`;
@@ -444,13 +495,14 @@ function profilePage() {
   <div class="menuLabel">ACCOUNT</div>
   ${menuRow('👛', L('আমার ওয়ালেট', 'My Wallet'), 'wallet')}
   ${menuRow('⇄', L('সব স্টেটমেন্ট', 'All Statements'), 'statements')}
-  ${menuRow('🎁', L('রেফার ও আয়', 'Refer & Earn'), 'refer', 'NEW')}
+  ${cz().referEnabled === false ? '' : menuRow('🎁', L('রেফার ও আয়', 'Refer & Earn'), 'refer', 'NEW')}
   <div class="menuLabel">GAME CENTER</div>
-  ${menuRow('🏆', L('লিডারবোর্ড', 'Leaderboard'), 'ranking', 'NEW')}
+  ${cz().leaderboardEnabled === false ? '' : menuRow('🏆', L('লিডারবোর্ড', 'Leaderboard'), 'ranking', 'NEW')}
   ${menuRow('🎮', L('মোড সিলেক্ট করুন', 'Select Mode'), 'modes')}
   <div class="menuLabel">MORE</div>
   ${menuRow('ℹ', L('শর্তাবলী', 'Terms and Conditions'), 'terms')}
-  ${menuRow('🎧', L('সাপোর্ট', 'Support'), 'support')}
+  ${(state.support && state.support.url) ? `<a class="menuRow" href="${esc(state.support.url)}" target="_blank" rel="noopener" style="text-decoration:none"><span class="menuIcon">🎧</span><span>${esc(state.support.label || L('সাপোর্ট', 'Support'))}</span><span class="chev">›</span></a>` : ''}
+  ${menuRow('✉', L('সাপোর্ট টিকিট', 'Support Ticket'), 'support')}
   <button class="menuRow" onclick="shareApp()"><span class="menuIcon">↗</span><span>${L('অ্যাপ শেয়ার করুন', 'Share App')}</span><span class="chev">›</span></button>
   ${(u.role === 'admin' || u.role === 'owner') ? menuRow('🛡', t('admin'), 'admin') : ''}
   <button class="menuRow dangerRow" onclick="doLogout()"><span class="menuIcon">⎋</span><span>${t('logout')}</span><span class="chev">›</span></button>
@@ -481,6 +533,7 @@ async function shareApp() {
 }
 function supportPage() {
   return `<div class="pageHead"><button class="backBtn" onclick="showPage('profile')">←</button><h2>${t('support')}</h2></div>
+  ${(state.support && state.support.url) ? `<a class="btn" href="${esc(state.support.url)}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">🎧 ${esc(state.support.label || L('সাপোর্টে যোগাযোগ করুন', 'Contact Support'))}</a>` : ''}
   <div class="card"><select id="s_kind"><option value="payment">Payment</option><option value="tournament">Tournament</option><option value="refund">Refund</option><option value="general">General</option></select>
   <textarea id="s_msg" rows="4" placeholder="${L('আপনার সমস্যা লিখুন', 'Describe your problem')}"></textarea>
   <button class="btn" onclick="sendTicket2()">${t('submit')}</button></div>`;
@@ -507,7 +560,7 @@ function walletPage() {
     <div class="walletBtns">
       <button class="wBtn green" onclick="depositStep=1;showPage('deposit')">+ ${L('ডিপোজিট', 'DEPOSIT')}</button>
       <button class="wBtn red" onclick="showPage('withdraw')">▣ ${L('উত্তোলন', 'WITHDRAW')}</button>
-      <button class="wBtn blue" onclick="showPage('gift')">🎁 ${L('গিফট', 'GIFT')}</button>
+      ${cz().giftEnabled === false ? '' : `<button class="wBtn blue" onclick="showPage('gift')">🎁 ${L('গিফট', 'GIFT')}</button>`}
     </div></div>
   <div class="card"><h3 style="text-align:center">${L('মিনি স্টেটমেন্ট', 'Mini Statements')}</h3>
     ${me.transactions.slice(0, 5).map(txRow).join('') || '<p class="muted">—</p>'}
@@ -625,7 +678,7 @@ function rankingPage() {
   const list = rankTab === 'weekly' ? (state.leaderboardWeekly || []) : rankTab === 'monthly' ? (state.leaderboardMonthly || []) : (state.leaderboardLifetime || []);
   const top = list[0];
   const myIdx = me ? list.findIndex(x => x.username === me.user.username) : -1;
-  return `<div class="pageHead"><button class="backBtn" onclick="showPage('home')">←</button><h2>${L('লিডারবোর্ড', 'Leaderboard')}</h2></div>
+  return `<div class="pageHead"><button class="backBtn" onclick="showPage('modes')">←</button><h2>${L('লিডারবোর্ড', 'Leaderboard')}</h2></div>
   <div class="tabRow pill">
     <button class="${rankTab === 'weekly' ? 'on' : ''}" onclick="rankTab='weekly';render()">📅 ${L('সাপ্তাহিক', 'WEEKLY')}</button>
     <button class="${rankTab === 'monthly' ? 'on' : ''}" onclick="rankTab='monthly';render()">🗓 ${L('মাসিক', 'MONTHLY')}</button>
@@ -674,7 +727,7 @@ async function doVerify() {
       page = 'login'; render(); toastOk(L('পাসওয়ার্ড বদলানো হয়েছে', 'Password changed')); return;
     }
     const r = await api('/api/verify-otp', { method: 'POST', body: { userId: otpCtx.userId, purpose: otpCtx.purpose, code: $('#f_code').value } });
-    token = r.token; localStorage.setItem('token', token); await load(); page = 'home'; render();
+    token = r.token; localStorage.setItem('token', token); await load(); page = 'modes'; render();
     toastOk(L('লগইন সফল, স্বাগতম!', 'Login successful, welcome!'));
   } catch (e) { toastErr(e.message); }
 }
@@ -686,15 +739,16 @@ async function joinTournament(id) {
 }
 /* --- Nav / render (overrides) --- */
 function navHtml() {
-  const items = [['home', t('home')], ['modes', L('মোড', 'Modes')], ['ranking', t('ranking')]];
+  const items = [['modes', L('মোড', 'Modes')]];
+  if (cz().leaderboardEnabled !== false) items.push(['ranking', t('ranking')]);
   if (me) items.push(['wallet', t('wallet')], ['profile', t('profile')]);
   if (me && (me.user.role === 'admin' || me.user.role === 'owner')) items.push(['admin', t('admin')]);
   if (!me) items.push(['login', t('login')], ['register', t('register')]);
   return items.map(([p, label]) => `<button class="${page === p ? 'on' : ''}" onclick="showPage('${p}')">${label}</button>`).join('');
 }
 function bottomNavHtml() {
-  const items = me ? [['home', '⌂', t('home')], ['profile', '👤', t('profile')]]
-                   : [['home', '⌂', t('home')], ['login', '👤', t('login')]];
+  const items = me ? [['modes', '🎮', L('মোড', 'Modes')], ['profile', '👤', t('profile')]]
+                   : [['modes', '🎮', L('মোড', 'Modes')], ['login', '👤', t('login')]];
   return items.map(([p, icon, label]) => `<button class="${page === p ? 'on' : ''}" onclick="showPage('${p}')"><span class="bIcon">${icon}</span>${label}</button>`).join('');
 }
 async function render() {
@@ -733,32 +787,42 @@ const IS_APP = /NEESPORTSBD-APP/.test(navigator.userAgent || '');
 const LANDING_PAGES = ['home', 'rules', 'privacy', 'terms', 'help'];
 const APP_PUBLIC_PAGES = ['login', 'register', 'otp', 'rules', 'privacy', 'terms', 'help'];
 
+function bnNum(n) {
+  const s = Number(n || 0).toLocaleString('en-IN');
+  return lang === 'bn' ? s.replace(/[0-9]/g, d => '০১২৩৪৫৬৭৮৯'[d]) : s;
+}
 function landingPage() {
-  const c = (state && state.counters) || { players: 0, tournaments: 0, prizePaid: 0 };
-  const modes = (state && state.modes) || [];
-  return `<section class="hero"><div class="tag">YOUR SKILL. YOUR GLORY. YOUR LEGACY.</div>
-    <h1>NE ESPORTS BD</h1>
-    <p>${lang === 'bn' ? 'Free Fire টুর্নামেন্ট খেলুন, প্রাইজ জিতুন — প্রতিদিন ম্যাচ, প্রতি কিলে রিওয়ার্ড।' : 'Play Free Fire tournaments and win prizes — daily matches, per-kill rewards.'}</p>
-    <a class="btn" href="/NE%20ESPORTS%20BD%20App.apk" download style="display:inline-block;text-decoration:none;font-size:18px;padding:14px 28px">📱 ${t('install')}</a>
-    <p class="muted" style="margin-top:12px">${lang === 'bn' ? 'লগইন, টুর্নামেন্ট আর ওয়ালেট — সবকিছু শুধু অ্যাপের ভেতরে। ওয়েবসাইট থেকে শুধু অ্যাপ ডাউনলোড করুন।' : 'Login, tournaments and wallet are inside the app only. From this website, just download the app.'}</p></section>
-  <section class="card" style="text-align:center;margin-top:16px"><h2>📱 ${t('download')}</h2>
-    <p class="muted">${t('comingSoon')}</p>
-    <a class="btn" href="/NE%20ESPORTS%20BD%20App.apk" download style="display:inline-block;text-decoration:none">${t('install')}</a></section>
-  <div class="grid">
-    <div class="card"><div class="big">${c.players}</div>${t('players')}</div>
-    <div class="card"><div class="big">${c.tournaments}</div>${t('totalT')}</div>
-    <div class="card"><div class="big">৳${c.prizePaid}</div>${t('prizePaid')}</div>
-  </div>
+  const c = (state && state.counters) || { players: 0, tournaments: 0, prizePaid: 0, downloads: 0, modes: 0 };
+  const bn = lang === 'bn';
+  const stat = (cls, icon, value, label) => `<div class="landStat ${cls}"><div class="landStatIcon">${icon}</div>
+    <div class="landStatVal">${value}</div><div class="landStatLabel">${label}</div></div>`;
+  return `<section class="landing">
+    <div class="landIcon"><img src="/icon.svg" alt="NE ESPORTS BD"></div>
+    <div class="landBrand">NE ESPORTS BD</div>
+    <div class="landSmall">${bn ? 'বাংলাদেশের' : "Bangladesh's"}</div>
+    <h1 class="landHead">${esc(bn ? (cz().headlineBn || '#১ গেমিং প্ল্যাটফর্ম') : (cz().headlineEn || '#1 Gaming Platform'))}</h1>
+    <div class="landTag">${esc(bn ? (cz().taglineBn || 'খেলুন • জিতুন • উপভোগ করুন') : (cz().taglineEn || 'Play • Win • Enjoy'))}</div>
+    <a class="landDownload" href="/NE%20ESPORTS%20BD%20App.apk" download>
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m6 11 6 6 6-6"/><path d="M4 21h16"/></svg>
+      ${esc(bn ? (cz().downloadTextBn || 'অ্যাপ ডাউনলোড করুন') : (cz().downloadTextEn || 'Download the App'))}</a>
+    <p class="landNote">${bn ? 'সবসময় সর্বশেষ ভার্সনটাই ডাউনলোড হবে। লগইন, টুর্নামেন্ট আর ওয়ালেট — সবকিছু শুধু অ্যাপের ভেতরে।' : 'You always get the latest version. Login, tournaments and wallet are inside the app only.'}</p>
+    ${cz().maintenance ? `<p class="landNote" style="color:#facc15;font-weight:700">🛠 ${esc(cz().maintenanceMessage || (bn ? 'মেইনটেন্যান্স চলছে, কিছুক্ষণ পর আবার চেষ্টা করুন।' : 'Maintenance in progress, please try again later.'))}</p>` : ''}
+    <div class="landStats">
+      ${cz().statDownloads === false ? '' : stat('blue', '⬇', bnNum(c.downloads), bn ? 'ডাউনলোড' : 'Downloads')}
+      ${cz().statPlayers === false ? '' : stat('green', '👥', bnNum(c.players), bn ? 'নিয়মিত প্লেয়ার' : 'Regular Players')}
+      ${cz().statSupport === false ? '' : stat('purple', '★', bn ? '২৪/৭' : '24/7', bn ? 'সাপোর্ট' : 'Support')}
+      ${cz().statModes === false ? '' : stat('orange', '🏆', bnNum(c.modes) + '+', bn ? 'গেম ও মোড' : 'Games & Modes')}
+    </div>
+  </section>
   <h2>${t('how')}</h2><div class="steps">
     ${[1,2,3,4].map(i => `<div class="card"><div class="stepNum">${i}</div><h3>${t('step' + i)}</h3><p class="muted">${t('step' + i + 'd')}</p></div>`).join('')}
   </div>
-  <h2>${t('modes')}</h2><div class="modeGrid">${modes.slice(0,10).map(m => `<div class="modeCard">${modeArt(m)}<div class="modeName">${esc(m.toUpperCase())}</div><div class="modeCount">${(state.modeCounts && state.modeCounts[m]) || 0} ${lang==='bn'?'টা ম্যাচ আছে':'matches available'}</div></div>`).join('')}</div>
-  <p style="text-align:center"><a class="btn" href="/NE%20ESPORTS%20BD%20App.apk" download style="display:inline-block;text-decoration:none">📱 ${t('install')}</a></p>
+  <p class="muted" style="text-align:center">${t('comingSoon')}</p>
   <h2>${t('faq')}</h2>
-  <details><summary>${lang === 'bn' ? 'কীভাবে খেলবো?' : 'How do I play?'}</summary><p class="muted">${lang === 'bn' ? 'উপরের বাটন থেকে অ্যাপ ডাউনলোড করে ইনস্টল করুন, তারপর অ্যাপে লগইন করে টুর্নামেন্টে জয়েন করুন।' : 'Download and install the app from the button above, then log in inside the app and join tournaments.'}</p></details>
-  <details><summary>${lang === 'bn' ? 'টাকা কীভাবে যোগ করবো?' : 'How do I add money?'}</summary><p class="muted">${t('step3d')}</p></details>
-  <details><summary>${lang === 'bn' ? 'রুম আইডি কোথায় পাবো?' : 'Where is the room ID?'}</summary><p class="muted">${lang === 'bn' ? 'জয়েন করা প্লেয়াররা অ্যাপের প্রোফাইলে রুম আইডি ও পাসওয়ার্ড দেখতে পাবেন।' : 'Joined players see room ID & password in their profile inside the app.'}</p></details>
-  <details><summary>${lang === 'bn' ? 'OTP কোড আসছে না কেন?' : 'OTP code not arriving?'}</summary><p class="muted">${t('codeHint')}</p></details>`;
+  <details><summary>${bn ? 'কীভাবে খেলবো?' : 'How do I play?'}</summary><p class="muted">${bn ? 'উপরের বাটন থেকে অ্যাপ ডাউনলোড করে ইনস্টল করুন, তারপর অ্যাপে লগইন করে টুর্নামেন্টে জয়েন করুন।' : 'Download and install the app from the button above, then log in inside the app and join tournaments.'}</p></details>
+  <details><summary>${bn ? 'টাকা কীভাবে যোগ করবো?' : 'How do I add money?'}</summary><p class="muted">${t('step3d')}</p></details>
+  <details><summary>${bn ? 'রুম আইডি কোথায় পাবো?' : 'Where is the room ID?'}</summary><p class="muted">${bn ? 'জয়েন করা প্লেয়াররা অ্যাপের প্রোফাইলে রুম আইডি ও পাসওয়ার্ড দেখতে পাবেন।' : 'Joined players see room ID & password in their profile inside the app.'}</p></details>
+  <details><summary>${bn ? 'OTP কোড আসছে না কেন?' : 'OTP code not arriving?'}</summary><p class="muted">${t('codeHint')}</p></details>`;
 }
 
 /* App home: full UI, NO download section */
@@ -791,7 +855,7 @@ function homePage() {
 function showPage(p) {
   if (!IS_APP) page = LANDING_PAGES.includes(p) ? p : 'home';
   else if (!me && !APP_PUBLIC_PAGES.includes(p)) page = 'login';
-  else page = p;
+  else page = (p === 'home' ? 'modes' : p);
   render(); window.scrollTo(0, 0);
 }
 
@@ -817,9 +881,20 @@ async function render() {
   $('#userChip').innerHTML = me ? `<button class="chipBalance" onclick="showPage('wallet')">৳ ${Number(me.user.balance || 0).toFixed(2)}</button>` : '';
   if (!state) { $('#app').innerHTML = '<p>Loading…</p>'; return; }
   if (!me && !APP_PUBLIC_PAGES.includes(page)) page = 'login';
+  if (page === 'home') page = 'modes';
+  if (page === 'ranking' && cz().leaderboardEnabled === false) page = 'modes';
+  if (page === 'refer' && cz().referEnabled === false) page = 'profile';
+  if (page === 'gift' && cz().giftEnabled === false) page = 'wallet';
+  const isAdminUser = me && (me.user.role === 'admin' || me.user.role === 'owner');
+  if (cz().maintenance && !isAdminUser && page !== 'login') {
+    $('#app').innerHTML = `<section class="hero" style="margin-top:40px"><div style="font-size:54px">🛠</div>
+      <h1>${L('মেইনটেন্যান্স চলছে', 'Under Maintenance')}</h1>
+      <p>${esc(cz().maintenanceMessage || L('কিছুক্ষণ পর আবার চেষ্টা করুন।', 'Please try again later.'))}</p>
+      ${me ? `<button class="btn ghost" onclick="doLogout()">${t('logout')}</button>` : `<button class="btn" onclick="showPage('login')">${t('login')}</button>`}</section>`;
+    return;
+  }
   let html = '';
-  if (page === 'home') html = homePage();
-  else if (page === 'modes') html = modesPage();
+  if (page === 'modes') html = modesPage();
   else if (page === 'tournaments') html = tournamentsPage();
   else if (page === 'matchDetail') html = matchDetailPage();
   else if (page === 'ranking') html = rankingPage();
@@ -835,7 +910,7 @@ async function render() {
   else if (page === 'profile' && me) html = profilePage();
   else if (page === 'admin' && me) html = await adminPage();
   else if (['rules','privacy','terms','help'].includes(page)) html = staticPage(page);
-  else html = me ? homePage() : authPage('login');
+  else html = me ? modesPage() : authPage('login');
   $('#app').innerHTML = html;
 }
 
@@ -951,7 +1026,8 @@ function openMatch(id) {
   showPage('matchDetail');
 }
 function defaultRules(x) {
-  return [
+  const custom = cz().rulesText ? String(cz().rulesText).split('\n').map(x2 => x2.trim()).filter(Boolean) : [];
+  return [...custom,
     L('রুম আইডি ও পাসওয়ার্ড ম্যাচ শুরুর আগে শুধু জয়েন করা প্লেয়ারদের দেওয়া হবে।', 'Room ID & password will be given to joined players before the match.'),
     L('আপনি যে আইডি দিয়ে খেলবেন, সেই আইডির লেভেল কমপক্ষে 40 হতে হবে। এর কম হলে আপনাকে ম্যাচ খেলতে দেওয়া হবে না।', 'The ID you play with must be at least level 40, otherwise you will not be allowed to play.'),
     L(`Match-এ সর্বমোট ${x.slots}টি Slot থাকবে। যারা সবার আগে Join করবে, সেই প্রথম ${x.slots} জনকে নিয়েই Match হবে।`, `This match has ${x.slots} slots in total, first come first served.`),

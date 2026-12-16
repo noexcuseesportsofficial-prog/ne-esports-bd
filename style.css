@@ -209,3 +209,41 @@ details{background:#101128;border:1px solid #26264a;border-radius:14px;padding:1
 .pmSlider::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
 .pmToggle input:checked + .pmSlider{background:#22c55e}
 .pmToggle input:checked + .pmSlider::after{left:23px}
+
+/* ===== Landing (website / browser mode) ===== */
+.landing{text-align:center;padding:34px 6px 8px;background:radial-gradient(560px 340px at 50% 0,rgba(37,99,235,.28),transparent 70%)}
+.landIcon{width:118px;height:118px;margin:0 auto;border-radius:28px;padding:10px;background:linear-gradient(145deg,#2563EB,#1d4ed8 55%,#0ea5e9);box-shadow:0 0 42px rgba(37,99,235,.75),inset 0 1px 0 rgba(255,255,255,.35);border:1px solid rgba(147,197,253,.6)}
+.landIcon img{width:100%;height:100%;border-radius:20px;display:block}
+.landBrand{margin-top:16px;font-weight:900;letter-spacing:2px;color:#9be7f5;font-size:14px}
+.landSmall{margin-top:14px;color:#a5b4fc;font-size:19px;font-weight:600}
+.landHead{margin:4px 0 10px;font-size:clamp(34px,9vw,52px);font-weight:900;line-height:1.15;background:linear-gradient(180deg,#fff,#bfdbfe);-webkit-background-clip:text;background-clip:text;color:transparent}
+.landTag{color:#93c5fd;font-size:19px;font-weight:700;margin-bottom:28px}
+.landDownload{display:inline-flex;align-items:center;gap:12px;text-decoration:none;color:#fff;font-size:21px;font-weight:800;padding:18px 38px;border-radius:16px;background:linear-gradient(90deg,#3b82f6,#2563eb);border:1px solid rgba(147,197,253,.7);box-shadow:0 10px 34px rgba(37,99,235,.55)}
+.landDownload:active{transform:scale(.98)}
+.landNote{color:#a7abcf;font-size:14px;max-width:480px;margin:16px auto 4px}
+.landStats{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:640px;margin:28px auto 6px}
+.landStat{position:relative;border-radius:20px;padding:22px 12px 20px;border:1px solid}
+.landStat::before,.landStat::after{content:'';position:absolute;width:8px;height:8px;border-radius:50%;opacity:.55}
+.landStat::before{top:12px;right:12px}.landStat::after{bottom:12px;left:12px}
+.landStatIcon{width:56px;height:56px;margin:0 auto 12px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:27px;color:#fff}
+.landStatVal{font-size:30px;font-weight:900;color:#fff}
+.landStatLabel{margin-top:4px;font-size:15px;font-weight:600}
+.landStat.blue{background:linear-gradient(160deg,rgba(37,99,235,.32),rgba(30,58,138,.18));border-color:rgba(59,130,246,.5)}
+.landStat.blue::before,.landStat.blue::after{background:#60a5fa}
+.landStat.blue .landStatIcon{background:linear-gradient(145deg,#3b82f6,#2563eb);box-shadow:0 6px 18px rgba(37,99,235,.5)}
+.landStat.blue .landStatLabel{color:#93c5fd}
+.landStat.green{background:linear-gradient(160deg,rgba(16,185,129,.26),rgba(6,78,59,.18));border-color:rgba(16,185,129,.45)}
+.landStat.green::before,.landStat.green::after{background:#34d399}
+.landStat.green .landStatIcon{background:linear-gradient(145deg,#10b981,#059669);box-shadow:0 6px 18px rgba(16,185,129,.45)}
+.landStat.green .landStatLabel{color:#6ee7b7}
+.landStat.purple{background:linear-gradient(160deg,rgba(168,85,247,.28),rgba(88,28,135,.2));border-color:rgba(168,85,247,.45)}
+.landStat.purple::before,.landStat.purple::after{background:#c084fc}
+.landStat.purple .landStatIcon{background:linear-gradient(145deg,#a855f7,#9333ea);box-shadow:0 6px 18px rgba(168,85,247,.45)}
+.landStat.purple .landStatLabel{color:#d8b4fe}
+.landStat.orange{background:linear-gradient(160deg,rgba(249,115,22,.26),rgba(124,45,18,.2));border-color:rgba(249,115,22,.45)}
+.landStat.orange::before,.landStat.orange::after{background:#fb923c}
+.landStat.orange .landStatIcon{background:linear-gradient(145deg,#f97316,#ea580c);box-shadow:0 6px 18px rgba(249,115,22,.45)}
+.landStat.orange .landStatLabel{color:#fdba74}
+.czGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.czToggle{display:flex;gap:9px;align-items:center;background:#151633;border:1px solid #2c2c5e;border-radius:12px;padding:11px 12px;cursor:pointer;font-size:14px}
+.czToggle input{width:auto;margin:0;transform:scale(1.25)}
