@@ -1,0 +1,440 @@
+'use strict';
+/* NE ESPORTS BD — single-server app for Render free + Neon Postgres.
+   Local dev without DATABASE_URL falls back to SQLite (node:sqlite). */
+const express = require('express');
+const crypto = require('crypto');
+const path = require('path');
+
+const PORT = process.env.PORT || 3000;
+const IS_PROD = process.env.NODE_ENV === 'production';
+const MODES = ['BR Solo','BR Duo','BR Squad','CS Solo','CS Duo','CS Squad','CS Headshot','Lone Wolf Solo','Survival','Last Win'];
+const LEVELS = [[0,'Rookie'],[100,'Fighter'],[300,'Elite'],[700,'Pro'],[1500,'Master'],[3000,'Legend'],[6000,'Mythic']];
+
+/* ---------------- DB layer (Postgres in prod, SQLite locally) ---------------- */
+let pgPool = null, sqlite = null;
+if (process.env.DATABASE_URL) {
+  const { Pool } = require('pg');
+  pgPool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
+} else {
+  const { DatabaseSync } = require('node:sqlite');
+  sqlite = new DatabaseSync(process.env.SQLITE_PATH || path.join(__dirname, 'local.db'));
+}
+const ID = pgPool ? 'SERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+async function q(sql, params = []) {
+  if (pgPool) {
+    let i = 0; const text = sql.replace(/\?/g, () => '$' + (++i));
+    const r = await pgPool.query(text, params); return r.rows;
+  }
+  const stmt = sqlite.prepare(sql);
+  if (/^\s*(SELECT|WITH)/i.test(sql) || /RETURNING/i.test(sql)) return stmt.all(...params);
+  stmt.run(...params); return [];
+}
+async function one(sql, params) { const r = await q(sql, params); return r[0] || null; }
+async function initDb() {
+  const stmts = [
+    `CREATE TABLE IF NOT EXISTS users (id ${ID}, player_id TEXT UNIQUE, name TEXT, username TEXT UNIQUE, username_lc TEXT UNIQUE,
+      email TEXT, email_key TEXT UNIQUE, phone TEXT, ff_uid TEXT DEFAULT '', pass_hash TEXT, role TEXT DEFAULT 'player',
+      status TEXT DEFAULT 'active', verified INTEGER DEFAULT 0, balance REAL DEFAULT 0, verified_winnings REAL DEFAULT 0,
+      xp INTEGER DEFAULT 0, matches INTEGER DEFAULT 0, kills INTEGER DEFAULT 0, wins INTEGER DEFAULT 0, created_at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER, created_at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS otp (id ${ID}, user_id INTEGER, purpose TEXT, code_hash TEXT, expires_at TEXT,
+      attempts INTEGER DEFAULT 0, last_sent_at TEXT, used INTEGER DEFAULT 0, created_at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS tournaments (id ${ID}, name TEXT, mode TEXT, entry_fee REAL DEFAULT 0,
+      prize1 REAL DEFAULT 0, prize2 REAL DEFAULT 0, prize3 REAL DEFAULT 0, per_kill REAL DEFAULT 0, special REAL DEFAULT 0,
+      slots INTEGER DEFAULT 48, starts_at TEXT, deadline TEXT, rules TEXT DEFAULT '', status TEXT DEFAULT 'open',
+      room_id TEXT DEFAULT '', room_pass TEXT DEFAULT '', created_at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS entries (id ${ID}, tournament_id INTEGER, user_id INTEGER, position INTEGER,
+      kills INTEGER DEFAULT 0, headshots INTEGER DEFAULT 0, paid REAL DEFAULT 0, xp_given INTEGER DEFAULT 0,
+      UNIQUE(tournament_id, user_id))`,
+    `CREATE TABLE IF NOT EXISTS transactions (id ${ID}, user_id INTEGER, type TEXT, amount REAL, status TEXT,
+      ref TEXT DEFAULT '', note TEXT DEFAULT '', created_at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS deposits (id ${ID}, user_id INTEGER, method TEXT, amount REAL, sender TEXT,
+      trxid TEXT, screenshot TEXT DEFAULT '', status TEXT DEFAULT 'pending', note TEXT DEFAULT '', created_at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS withdrawals (id ${ID}, user_id INTEGER, method TEXT, amount REAL, number TEXT,
+      status TEXT DEFAULT 'pending', note TEXT DEFAULT '', created_at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS payment_methods (id ${ID}, name TEXT, number TEXT, instructions TEXT DEFAULT '', active INTEGER DEFAULT 1)`,
+    `CREATE TABLE IF NOT EXISTS announcements (id ${ID}, title TEXT, body TEXT, active INTEGER DEFAULT 1, created_at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS tickets (id ${ID}, user_id INTEGER, kind TEXT, message TEXT, reply TEXT DEFAULT '',
+      status TEXT DEFAULT 'open', created_at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS audit (id ${ID}, actor_id INTEGER, action TEXT, detail TEXT DEFAULT '', created_at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)`
+  ];
+  for (const s of stmts) await q(s);
+}
+const now = () => new Date().toISOString();
+async function audit(actor, action, detail = '') { try { await q('INSERT INTO audit(actor_id,action,detail,created_at) VALUES(?,?,?,?)', [actor || null, action, String(detail).slice(0, 500), now()]); } catch {} }
+async function ledger(userId, type, amount, status, ref = '', note = '') {
+  await q('INSERT INTO transactions(user_id,type,amount,status,ref,note,created_at) VALUES(?,?,?,?,?,?,?)', [userId, type, amount, status, ref, note, now()]);
+}
+
+/* ---------------- helpers ---------------- */
+const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
+function hashPass(p) { const salt = crypto.randomBytes(16).toString('hex'); return salt + ':' + crypto.scryptSync(p, salt, 64).toString('hex'); }
+function checkPass(p, stored) { try { const [salt, h] = stored.split(':'); return crypto.timingSafeEqual(Buffer.from(h, 'hex'), crypto.scryptSync(p, salt, 64)); } catch { return false; } }
+function emailKey(email) {
+  let [local, domain] = String(email).trim().toLowerCase().split('@');
+  if (!local || !domain) return '';
+  if (domain === 'googlemail.com') domain = 'gmail.com';
+  if (domain === 'gmail.com') local = local.split('+')[0].replace(/\./g, '');
+  return local + '@' + domain;
+}
+const levelOf = xp => { let l = 'Rookie'; for (const [need, name] of LEVELS) if (xp >= need) l = name; return l; };
+function publicUser(u) {
+  if (!u) return null;
+  return { id: u.id, playerId: u.player_id, name: u.name, username: u.username, email: u.email, phone: u.phone,
+    ffUid: u.ff_uid, role: u.role, verified: !!u.verified, balance: u.balance, verifiedWinnings: u.verified_winnings,
+    xp: u.xp, level: levelOf(u.xp), matches: u.matches, kills: u.kills, wins: u.wins, createdAt: u.created_at };
+}
+async function auth(req, res, next) {
+  const token = (req.headers.authorization || '').replace('Bearer ', '');
+  if (!token) return res.status(401).json({ error: 'Login required / লগইন করুন' });
+  const s = await one('SELECT * FROM sessions WHERE token_hash=?', [sha(token)]);
+  if (!s) return res.status(401).json({ error: 'Session expired / আবার লগইন করুন' });
+  req.user = await one('SELECT * FROM users WHERE id=?', [s.user_id]);
+  if (!req.user || req.user.status !== 'active') return res.status(403).json({ error: 'Account suspended / অ্যাকাউন্ট বন্ধ আছে' });
+  next();
+}
+const adminOnly = (req, res, next) => (req.user.role === 'admin' || req.user.role === 'owner') ? next() : res.status(403).json({ error: 'Admin only' });
+const ownerOnly = (req, res, next) => req.user.role === 'owner' ? next() : res.status(403).json({ error: 'Owner only' });
+async function newSession(userId) {
+  const token = crypto.randomBytes(32).toString('hex');
+  await q('INSERT INTO sessions(token_hash,user_id,created_at) VALUES(?,?,?)', [sha(token), userId, now()]);
+  return token;
+}
+
+/* ---------------- email ---------------- */
+async function sendEmail(to, subject, text) {
+  const provider = (process.env.EMAIL_PROVIDER || '').toLowerCase();
+  const from = process.env.EMAIL_FROM || process.env.GMAIL_USER || '';
+  const fromName = process.env.EMAIL_FROM_NAME || 'NE ESPORTS BD';
+  if (provider === 'brevo' && process.env.BREVO_API_KEY) {
+    const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST',
+      headers: { 'api-key': process.env.BREVO_API_KEY, 'content-type': 'application/json' },
+      body: JSON.stringify({ sender: { email: from, name: fromName }, to: [{ email: to }], subject, textContent: text }) });
+    if (!r.ok) throw new Error('Brevo: ' + (await r.text()).slice(0, 200));
+    return;
+  }
+  if (provider === 'resend' && process.env.RESEND_API_KEY) {
+    const r = await fetch('https://api.resend.com/emails', { method: 'POST',
+      headers: { authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'content-type': 'application/json' },
+      body: JSON.stringify({ from: `${fromName} <${from}>`, to: [to], subject, text }) });
+    if (!r.ok) throw new Error('Resend: ' + (await r.text()).slice(0, 200));
+    return;
+  }
+  if (provider === 'gmail' && process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) {
+    const nodemailer = require('nodemailer');
+    const t = nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true,
+      auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD } });
+    await t.sendMail({ from: `${fromName} <${process.env.GMAIL_USER}>`, to, subject, text });
+    return;
+  }
+  if (!IS_PROD && provider === 'console') { console.log('[DEV EMAIL]', to, subject, text); return; }
+  throw new Error('Email is not configured yet / ইমেইল সেটআপ করা হয়নি');
+}
+async function sendOtp(user, purpose) {
+  const last = await one('SELECT * FROM otp WHERE user_id=? AND purpose=? AND used=0 ORDER BY id DESC', [user.id, purpose]);
+  if (last && Date.now() - new Date(last.last_sent_at).getTime() < 60000) throw new Error('Wait 60 seconds / ৬০ সেকেন্ড অপেক্ষা করুন');
+  const code = String(crypto.randomInt(100000, 1000000));
+  await q('UPDATE otp SET used=1 WHERE user_id=? AND purpose=? AND used=0', [user.id, purpose]);
+  const rows = await q('INSERT INTO otp(user_id,purpose,code_hash,expires_at,attempts,last_sent_at,used,created_at) VALUES(?,?,?,?,0,?,0,?) RETURNING id',
+    [user.id, purpose, sha(code), new Date(Date.now() + 10 * 60000).toISOString(), now(), now()]);
+  await sendEmail(user.email, 'NE ESPORTS BD — আপনার OTP কোড / Your OTP code',
+    `আসসালামু আলাইকুম ${user.name},\n\nআপনার NE ESPORTS BD OTP কোড: ${code}\nকোডটি ১০ মিনিটের মধ্যে ব্যবহার করুন। কাউকে কোডটি দেবেন না।\n\nYour NE ESPORTS BD OTP code: ${code} (valid 10 minutes). Never share it.\n\n— NE ESPORTS BD\nYOUR SKILL. YOUR GLORY. YOUR LEGACY.`);
+  return rows[0].id;
+}
+async function verifyOtp(userId, purpose, code) {
+  const row = await one('SELECT * FROM otp WHERE user_id=? AND purpose=? AND used=0 ORDER BY id DESC', [userId, purpose]);
+  if (!row) return 'No code requested / আগে কোড পাঠান';
+  if (new Date(row.expires_at).getTime() < Date.now()) return 'Code expired / কোডের মেয়াদ শেষ';
+  if (row.attempts >= 5) return 'Too many wrong attempts / অনেকবার ভুল হয়েছে, নতুন কোড নিন';
+  if (sha(String(code).trim()) !== row.code_hash) {
+    await q('UPDATE otp SET attempts=attempts+1 WHERE id=?', [row.id]);
+    return 'Wrong code / ভুল কোড';
+  }
+  await q('UPDATE otp SET used=1 WHERE id=?', [row.id]);
+  return null;
+}
+
+/* ---------------- app ---------------- */
+const app = express();
+app.use(express.json({ limit: '2mb' }));
+app.use(express.static(__dirname));
+app.get('/health', (req, res) => res.json({ ok: true, app: 'NE ESPORTS BD', db: pgPool ? 'postgres' : 'sqlite-local' }));
+const wrap = fn => (req, res) => fn(req, res).catch(e => { console.error(e); res.status(400).json({ error: e.message || 'Error' }); });
+
+app.get('/api/state', wrap(async (req, res) => {
+  const tournaments = await q('SELECT * FROM tournaments ORDER BY id DESC LIMIT 50');
+  for (const t of tournaments) {
+    const c = await one('SELECT COUNT(*) AS c FROM entries WHERE tournament_id=?', [t.id]);
+    t.joined = Number(c.c); delete t.room_id; delete t.room_pass;
+  }
+  const leaderboard = await q("SELECT username,name,verified_winnings,wins FROM users WHERE verified=1 ORDER BY verified_winnings DESC, wins DESC LIMIT 20");
+  const announcements = await q('SELECT * FROM announcements WHERE active=1 ORDER BY id DESC LIMIT 5');
+  const paymentMethods = await q('SELECT * FROM payment_methods WHERE active=1');
+  const players = await one('SELECT COUNT(*) AS c FROM users WHERE verified=1');
+  const matches = await one('SELECT COUNT(*) AS c FROM tournaments');
+  const paid = await one("SELECT COALESCE(SUM(amount),0) AS s FROM transactions WHERE type IN ('prize','kill') AND status='completed'");
+  const winners = await q(`SELECT u.username, e.position, e.kills, t.name AS tournament FROM entries e
+    JOIN users u ON u.id=e.user_id JOIN tournaments t ON t.id=e.tournament_id
+    WHERE e.position IS NOT NULL ORDER BY e.id DESC LIMIT 10`);
+  res.json({ modes: MODES, tournaments, leaderboard, announcements, paymentMethods, winners,
+    counters: { players: Number(players.c), tournaments: Number(matches.c), prizePaid: Number(paid.s) } });
+}));
+
+/* ---- auth ---- */
+app.post('/api/signup', wrap(async (req, res) => {
+  const { name, username, email, phone, password, confirm } = req.body || {};
+  if (!name || !username || !email || !phone || !password) throw new Error('সব ঘর পূরণ করুন / Fill all fields');
+  if (password !== confirm) throw new Error('Password does not match / পাসওয়ার্ড মিলছে না');
+  if (String(password).length < 6) throw new Error('Password at least 6 characters');
+  if (!/^[a-zA-Z0-9_.-]{3,24}$/.test(username)) throw new Error('Username: 3-24 letters/numbers/_ only');
+  const ek = emailKey(email); if (!ek.includes('@')) throw new Error('Invalid email');
+  if (await one('SELECT id FROM users WHERE email_key=?', [ek])) throw new Error('An account already exists with this email. Please log in. / এই ইমেইলে আগেই অ্যাকাউন্ট আছে, লগইন করুন।');
+  if (await one('SELECT id FROM users WHERE username_lc=?', [String(username).toLowerCase()])) throw new Error('Username already taken / এই ইউজারনেম আগেই নেওয়া হয়েছে');
+  const count = await one('SELECT COUNT(*) AS c FROM users');
+  const seq = 100001 + Number(count.c);
+  const role = Number(count.c) === 0 ? 'owner' : 'player';
+  const rows = await q(`INSERT INTO users(player_id,name,username,username_lc,email,email_key,phone,pass_hash,role,verified,created_at)
+    VALUES(?,?,?,?,?,?,?,?,?,0,?) RETURNING id`,
+    ['NE-' + seq, name, username, String(username).toLowerCase(), String(email).trim(), ek, phone, hashPass(password), role, now()]);
+  const user = await one('SELECT * FROM users WHERE id=?', [rows[0].id]);
+  await audit(user.id, 'signup', user.player_id + ' role=' + role);
+  const challengeId = await sendOtp(user, 'register');
+  res.json({ ok: true, userId: user.id, challengeId, message: 'Code sent to your Gmail / আপনার Gmail-এ কোড পাঠানো হয়েছে (Spam ফোল্ডারও দেখুন)' });
+}));
+app.post('/api/login', wrap(async (req, res) => {
+  const { identifier, password } = req.body || {};
+  const idf = String(identifier || '').trim();
+  const user = await one('SELECT * FROM users WHERE username_lc=? OR email_key=?', [idf.toLowerCase(), emailKey(idf)]);
+  if (!user || !checkPass(String(password || ''), user.pass_hash)) throw new Error('Wrong username/email or password / ভুল ইউজারনেম/ইমেইল বা পাসওয়ার্ড');
+  if (user.status !== 'active') throw new Error('Account suspended / অ্যাকাউন্ট বন্ধ আছে');
+  const purpose = user.verified ? 'login' : 'register';
+  const challengeId = await sendOtp(user, purpose);
+  res.json({ ok: true, userId: user.id, challengeId, purpose, message: 'Code sent to your Gmail / Gmail-এ কোড পাঠানো হয়েছে (Spam দেখুন)' });
+}));
+app.post('/api/verify-otp', wrap(async (req, res) => {
+  const { userId, purpose, code } = req.body || {};
+  const err = await verifyOtp(Number(userId), purpose || 'login', code);
+  if (err) throw new Error(err);
+  await q('UPDATE users SET verified=1 WHERE id=?', [Number(userId)]);
+  const user = await one('SELECT * FROM users WHERE id=?', [Number(userId)]);
+  res.json({ ok: true, token: await newSession(user.id), user: publicUser(user) });
+}));
+app.post('/api/resend-otp', wrap(async (req, res) => {
+  const user = await one('SELECT * FROM users WHERE id=?', [Number(req.body.userId)]);
+  if (!user) throw new Error('User not found');
+  const challengeId = await sendOtp(user, req.body.purpose || 'login');
+  res.json({ ok: true, challengeId });
+}));
+app.post('/api/forgot', wrap(async (req, res) => {
+  const idf = String(req.body.identifier || '').trim();
+  const user = await one('SELECT * FROM users WHERE username_lc=? OR email_key=?', [idf.toLowerCase(), emailKey(idf)]);
+  if (!user) throw new Error('Account not found / অ্যাকাউন্ট পাওয়া যায়নি');
+  await sendOtp(user, 'reset');
+  res.json({ ok: true, userId: user.id, message: 'Code sent / কোড পাঠানো হয়েছে' });
+}));
+app.post('/api/reset', wrap(async (req, res) => {
+  const { userId, code, password, confirm } = req.body || {};
+  if (password !== confirm || String(password).length < 6) throw new Error('Password mismatch or too short');
+  const err = await verifyOtp(Number(userId), 'reset', code);
+  if (err) throw new Error(err);
+  await q('UPDATE users SET pass_hash=?, verified=1 WHERE id=?', [hashPass(password), Number(userId)]);
+  await q('DELETE FROM sessions WHERE user_id=?', [Number(userId)]);
+  res.json({ ok: true });
+}));
+app.post('/api/logout', auth, wrap(async (req, res) => {
+  await q('DELETE FROM sessions WHERE token_hash=?', [sha((req.headers.authorization || '').replace('Bearer ', ''))]);
+  res.json({ ok: true });
+}));
+
+/* ---- player ---- */
+function achievements(u) {
+  const a = [];
+  if (u.kills >= 1) a.push('First Blood');
+  if (u.kills >= 50) a.push('Kill Machine');
+  if (u.wins >= 1) a.push('Tournament Champion');
+  if (u.matches >= 10) a.push('Match Veteran');
+  if (u.verified_winnings > 0) a.push('Top 10 Player');
+  return a;
+}
+app.get('/api/me', auth, wrap(async (req, res) => {
+  const u = req.user;
+  const transactions = await q('SELECT * FROM transactions WHERE user_id=? ORDER BY id DESC LIMIT 50', [u.id]);
+  const myEntries = await q(`SELECT e.*, t.name, t.mode, t.starts_at, t.status AS tstatus, t.room_id, t.room_pass
+    FROM entries e JOIN tournaments t ON t.id=e.tournament_id WHERE e.user_id=? ORDER BY e.id DESC`, [u.id]);
+  const rankRow = await one('SELECT COUNT(*) AS c FROM users WHERE verified_winnings > ?', [u.verified_winnings]);
+  const deposits = await q('SELECT * FROM deposits WHERE user_id=? ORDER BY id DESC LIMIT 20', [u.id]);
+  const withdrawals = await q('SELECT * FROM withdrawals WHERE user_id=? ORDER BY id DESC LIMIT 20', [u.id]);
+  res.json({ user: publicUser(u), globalRank: u.verified_winnings > 0 ? Number(rankRow.c) + 1 : null,
+    achievements: achievements(u), transactions, myEntries, deposits, withdrawals });
+}));
+app.post('/api/profile', auth, wrap(async (req, res) => {
+  const { name, phone, ffUid } = req.body || {};
+  await q('UPDATE users SET name=?, phone=?, ff_uid=? WHERE id=?', [name || req.user.name, phone || req.user.phone, ffUid ?? req.user.ff_uid, req.user.id]);
+  res.json({ ok: true });
+}));
+app.post('/api/join', auth, wrap(async (req, res) => {
+  const t = await one('SELECT * FROM tournaments WHERE id=?', [Number(req.body.tournamentId)]);
+  if (!t || t.status !== 'open') throw new Error('Registration closed / রেজিস্ট্রেশন বন্ধ');
+  if (await one('SELECT id FROM entries WHERE tournament_id=? AND user_id=?', [t.id, req.user.id])) throw new Error('Already joined / আগেই জয়েন করেছেন');
+  const c = await one('SELECT COUNT(*) AS c FROM entries WHERE tournament_id=?', [t.id]);
+  if (Number(c.c) >= t.slots) throw new Error('Tournament full / স্লট শেষ');
+  if (req.user.balance < t.entry_fee) throw new Error('Insufficient balance / ওয়ালেটে টাকা কম');
+  await q('UPDATE users SET balance=balance-? WHERE id=?', [t.entry_fee, req.user.id]);
+  await q('INSERT INTO entries(tournament_id,user_id) VALUES(?,?)', [t.id, req.user.id]);
+  await ledger(req.user.id, 'entry', -t.entry_fee, 'completed', t.name);
+  res.json({ ok: true });
+}));
+app.post('/api/deposit', auth, wrap(async (req, res) => {
+  const { method, amount, sender, trxid, screenshot } = req.body || {};
+  if (!(Number(amount) > 0) || !method || !sender || !trxid) throw new Error('সব তথ্য দিন / Fill deposit details');
+  await q('INSERT INTO deposits(user_id,method,amount,sender,trxid,screenshot,created_at) VALUES(?,?,?,?,?,?,?)',
+    [req.user.id, method, Number(amount), sender, trxid, String(screenshot || '').slice(0, 500), now()]);
+  await ledger(req.user.id, 'deposit', Number(amount), 'pending', trxid);
+  res.json({ ok: true, message: 'Deposit request sent / ডিপোজিট রিকোয়েস্ট পাঠানো হয়েছে' });
+}));
+app.post('/api/withdraw', auth, wrap(async (req, res) => {
+  const { method, amount, number } = req.body || {};
+  const amt = Number(amount);
+  if (!(amt > 0) || !method || !number) throw new Error('সব তথ্য দিন');
+  if (req.user.balance < amt) throw new Error('Insufficient balance / ওয়ালেটে টাকা কম');
+  await q('UPDATE users SET balance=balance-? WHERE id=?', [amt, req.user.id]);
+  await q('INSERT INTO withdrawals(user_id,method,amount,number,created_at) VALUES(?,?,?,?,?)', [req.user.id, method, amt, number, now()]);
+  await ledger(req.user.id, 'withdrawal', -amt, 'pending', number);
+  res.json({ ok: true });
+}));
+app.post('/api/ticket', auth, wrap(async (req, res) => {
+  await q('INSERT INTO tickets(user_id,kind,message,created_at) VALUES(?,?,?,?)',
+    [req.user.id, req.body.kind || 'general', String(req.body.message || '').slice(0, 1000), now()]);
+  res.json({ ok: true });
+}));
+
+/* ---- admin / owner ---- */
+app.get('/api/admin/state', auth, adminOnly, wrap(async (req, res) => {
+  const players = await q('SELECT id,player_id,name,username,email,phone,ff_uid,role,status,verified,balance,verified_winnings,xp,matches,kills,wins,created_at FROM users ORDER BY id');
+  const tournaments = await q('SELECT * FROM tournaments ORDER BY id DESC');
+  for (const t of tournaments) {
+    t.entries = await q(`SELECT e.*, u.username, u.player_id FROM entries e JOIN users u ON u.id=e.user_id WHERE e.tournament_id=?`, [t.id]);
+  }
+  res.json({ players, tournaments,
+    deposits: await q('SELECT d.*, u.username, u.player_id FROM deposits d JOIN users u ON u.id=d.user_id ORDER BY d.id DESC LIMIT 50'),
+    withdrawals: await q('SELECT w.*, u.username, u.player_id FROM withdrawals w JOIN users u ON u.id=w.user_id ORDER BY w.id DESC LIMIT 50'),
+    tickets: await q('SELECT t.*, u.username FROM tickets t JOIN users u ON u.id=t.user_id ORDER BY t.id DESC LIMIT 50'),
+    paymentMethods: await q('SELECT * FROM payment_methods'),
+    announcements: await q('SELECT * FROM announcements ORDER BY id DESC'),
+    audit: req.user.role === 'owner' ? await q('SELECT * FROM audit ORDER BY id DESC LIMIT 100') : [] });
+}));
+app.post('/api/admin/tournament', auth, adminOnly, wrap(async (req, res) => {
+  const b = req.body || {};
+  if (!MODES.includes(b.mode)) throw new Error('Invalid mode');
+  const rows = await q(`INSERT INTO tournaments(name,mode,entry_fee,prize1,prize2,prize3,per_kill,special,slots,starts_at,deadline,rules,status,created_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`,
+    [b.name || b.mode + ' Tournament', b.mode, +b.entryFee || 0, +b.prize1 || 0, +b.prize2 || 0, +b.prize3 || 0,
+     +b.perKill || 0, +b.special || 0, +b.slots || 48, b.startsAt || '', b.deadline || '', b.rules || '', b.status || 'open', now()]);
+  await audit(req.user.id, 'create_tournament', rows[0].id);
+  res.json({ ok: true, id: rows[0].id });
+}));
+app.post('/api/admin/tournament/update', auth, adminOnly, wrap(async (req, res) => {
+  const b = req.body || {}; const t = await one('SELECT * FROM tournaments WHERE id=?', [Number(b.id)]);
+  if (!t) throw new Error('Not found');
+  await q('UPDATE tournaments SET room_id=?, room_pass=?, status=? WHERE id=?',
+    [b.roomId ?? t.room_id, b.roomPass ?? t.room_pass, b.status || t.status, t.id]);
+  if ((b.status || '') === 'cancelled' && t.status !== 'cancelled') {
+    const entries = await q('SELECT * FROM entries WHERE tournament_id=?', [t.id]);
+    for (const e of entries) { await q('UPDATE users SET balance=balance+? WHERE id=?', [t.entry_fee, e.user_id]); await ledger(e.user_id, 'refund', t.entry_fee, 'completed', t.name); }
+  }
+  await audit(req.user.id, 'update_tournament', t.id);
+  res.json({ ok: true });
+}));
+app.post('/api/admin/results', auth, adminOnly, wrap(async (req, res) => {
+  const t = await one('SELECT * FROM tournaments WHERE id=?', [Number(req.body.tournamentId)]);
+  if (!t) throw new Error('Not found');
+  for (const r of (req.body.results || [])) {
+    const e = await one('SELECT * FROM entries WHERE tournament_id=? AND user_id=?', [t.id, Number(r.userId)]);
+    if (!e) continue;
+    const pos = r.position ? Number(r.position) : null, kills = Number(r.kills) || 0, hs = Number(r.headshots) || 0;
+    const prize = pos === 1 ? t.prize1 : pos === 2 ? t.prize2 : pos === 3 ? t.prize3 : 0;
+    const total = prize + kills * t.per_kill + (Number(r.special) || 0);
+    const delta = total - (e.paid || 0);
+    if (delta !== 0) {
+      await q('UPDATE users SET balance=balance+?, verified_winnings=verified_winnings+? WHERE id=?', [delta, delta, e.user_id]);
+      await ledger(e.user_id, 'prize', delta, 'completed', t.name, `pos ${pos || '-'} kills ${kills}`);
+    }
+    const xpGain = e.xp_given ? 0 : 20 + kills * 5 + (pos === 1 ? 50 : 0);
+    await q('UPDATE entries SET position=?, kills=?, headshots=?, paid=?, xp_given=1 WHERE id=?', [pos, kills, hs, total, e.id]);
+    await q('UPDATE users SET xp=xp+?, matches=matches+?, kills=kills+?, wins=wins+? WHERE id=?',
+      [xpGain, e.xp_given ? 0 : 1, e.xp_given ? 0 : kills, (!e.xp_given && pos === 1) ? 1 : 0, e.user_id]);
+  }
+  await q("UPDATE tournaments SET status='completed' WHERE id=?", [t.id]);
+  await audit(req.user.id, 'results', t.id);
+  res.json({ ok: true });
+}));
+app.post('/api/admin/review-deposit', auth, adminOnly, wrap(async (req, res) => {
+  const d = await one('SELECT * FROM deposits WHERE id=?', [Number(req.body.id)]);
+  if (!d || d.status !== 'pending') throw new Error('Already reviewed');
+  const ok = req.body.action === 'approve';
+  await q('UPDATE deposits SET status=?, note=? WHERE id=?', [ok ? 'approved' : 'rejected', req.body.note || '', d.id]);
+  if (ok) { await q('UPDATE users SET balance=balance+? WHERE id=?', [d.amount, d.user_id]); }
+  await ledger(d.user_id, 'deposit', ok ? d.amount : 0, ok ? 'completed' : 'rejected', d.trxid);
+  await audit(req.user.id, 'deposit_' + (ok ? 'approve' : 'reject'), d.id);
+  res.json({ ok: true });
+}));
+app.post('/api/admin/review-withdraw', auth, adminOnly, wrap(async (req, res) => {
+  const w = await one('SELECT * FROM withdrawals WHERE id=?', [Number(req.body.id)]);
+  if (!w || w.status !== 'pending') throw new Error('Already reviewed');
+  const ok = req.body.action === 'approve';
+  await q('UPDATE withdrawals SET status=?, note=? WHERE id=?', [ok ? 'paid' : 'rejected', req.body.note || '', w.id]);
+  if (!ok) await q('UPDATE users SET balance=balance+? WHERE id=?', [w.amount, w.user_id]);
+  await ledger(w.user_id, 'withdrawal', ok ? -w.amount : w.amount, ok ? 'completed' : 'refunded', w.number);
+  await audit(req.user.id, 'withdraw_' + (ok ? 'paid' : 'reject'), w.id);
+  res.json({ ok: true });
+}));
+app.post('/api/admin/payment-method', auth, ownerOnly, wrap(async (req, res) => {
+  const b = req.body || {};
+  if (b.id) await q('UPDATE payment_methods SET name=?,number=?,instructions=?,active=? WHERE id=?', [b.name, b.number, b.instructions || '', b.active ? 1 : 0, Number(b.id)]);
+  else await q('INSERT INTO payment_methods(name,number,instructions,active) VALUES(?,?,?,1)', [b.name, b.number, b.instructions || '']);
+  await audit(req.user.id, 'payment_method', b.name);
+  res.json({ ok: true });
+}));
+app.post('/api/admin/announcement', auth, adminOnly, wrap(async (req, res) => {
+  await q('INSERT INTO announcements(title,body,active,created_at) VALUES(?,?,1,?)', [req.body.title, req.body.body, now()]);
+  res.json({ ok: true });
+}));
+app.post('/api/admin/role', auth, ownerOnly, wrap(async (req, res) => {
+  const target = await one('SELECT * FROM users WHERE player_id=? OR username_lc=?',
+    [String(req.body.playerId || '').toUpperCase(), String(req.body.playerId || '').toLowerCase()]);
+  if (!target) throw new Error('Player not found / প্লেয়ার পাওয়া যায়নি');
+  if (target.role === 'owner') throw new Error('Owner cannot be changed');
+  const role = req.body.action === 'promote' ? 'admin' : 'player';
+  await q('UPDATE users SET role=? WHERE id=?', [role, target.id]);
+  await audit(req.user.id, 'role_' + role, target.player_id);
+  res.json({ ok: true, playerId: target.player_id, role });
+}));
+app.post('/api/admin/adjust', auth, adminOnly, wrap(async (req, res) => {
+  const amt = Number(req.body.amount);
+  await q('UPDATE users SET balance=balance+? WHERE id=?', [amt, Number(req.body.userId)]);
+  await ledger(Number(req.body.userId), 'admin_adjustment', amt, 'completed', '', req.body.note || '');
+  await audit(req.user.id, 'adjust_balance', req.body.userId + ' ' + amt);
+  res.json({ ok: true });
+}));
+app.post('/api/admin/player-status', auth, adminOnly, wrap(async (req, res) => {
+  const target = await one('SELECT * FROM users WHERE id=?', [Number(req.body.userId)]);
+  if (!target || target.role === 'owner') throw new Error('Cannot change owner');
+  if (target.role === 'admin' && req.user.role !== 'owner') throw new Error('Only owner can change admins');
+  await q('UPDATE users SET status=? WHERE id=?', [req.body.status === 'active' ? 'active' : 'suspended', target.id]);
+  await audit(req.user.id, 'player_status', target.player_id);
+  res.json({ ok: true });
+}));
+app.post('/api/admin/reply-ticket', auth, adminOnly, wrap(async (req, res) => {
+  await q("UPDATE tickets SET reply=?, status='answered' WHERE id=?", [String(req.body.reply || ''), Number(req.body.id)]);
+  res.json({ ok: true });
+}));
+app.post('/api/admin/test-email', auth, ownerOnly, wrap(async (req, res) => {
+  await sendEmail(req.body.to || req.user.email, 'NE ESPORTS BD — টেস্ট ইমেইল',
+    'এটি NE ESPORTS BD-র টেস্ট ইমেইল। OTP পাঠানোর ব্যবস্থা কাজ করছে।\n— NE ESPORTS BD');
+  res.json({ ok: true });
+}));
+
+app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
+initDb().then(() => app.listen(PORT, () => console.log('NE ESPORTS BD running on port ' + PORT + (pgPool ? ' (Postgres)' : ' (local SQLite)'))))
+  .catch(e => { console.error('DB init failed', e); process.exit(1); });
