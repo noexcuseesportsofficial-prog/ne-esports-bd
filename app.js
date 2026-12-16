@@ -825,7 +825,8 @@ async function render() {
 const IS_APP = /NEESPORTSBD-APP/.test(navigator.userAgent || '');
 /* Dedicated Admin Panel link: /admin (also #admin deep link in app).
    Not linked anywhere on the public website/player UI. */
-const ADMIN_ROUTE = /^\/admin\/?$/.test(location.pathname || '') || location.hash === '#admin';
+const IS_ADMIN_APP = /NEESPORTSBD-ADMIN/.test(navigator.userAgent || '');
+const ADMIN_ROUTE = /^\/admin\/?$/.test(location.pathname || '') || location.hash === '#admin' || IS_ADMIN_APP;
 const isAdminRole = () => !!(me && (me.user.role === 'admin' || me.user.role === 'owner'));
 function adminBlockedHtml() {
   return `<section class="hero" style="margin-top:40px"><div style="font-size:54px">🔒</div>

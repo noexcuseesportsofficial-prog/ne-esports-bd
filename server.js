@@ -354,6 +354,12 @@ app.use(async (req, res, next) => {
   }
   res.download(path.join(__dirname, 'NE ESPORTS BD App.apk'), 'NE ESPORTS BD App.apk');
 });
+/* Admin APK — direct download only, NOT linked on public website/player UI */
+app.use((req, res, next) => {
+  let p = req.path; try { p = decodeURIComponent(req.path); } catch {}
+  if (p !== '/NE ESPORTS BD Admin.apk' && p !== '/ne-admin.apk') return next();
+  res.download(path.join(__dirname, 'NE ESPORTS BD Admin.apk'), 'NE ESPORTS BD Admin.apk');
+});
 app.use(express.static(__dirname));
 app.get('/health', (req, res) => res.json({ ok: true, app: 'NE ESPORTS BD', db: pgPool ? 'postgres' : 'sqlite-local' }));
 const wrap = fn => (req, res) => fn(req, res).catch(e => { console.error(e); res.status(400).json({ error: e.message || 'Error' }); });
