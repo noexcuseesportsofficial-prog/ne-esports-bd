@@ -96,7 +96,7 @@ function homePage() {
     <button class="btn ghost" onclick="showPage('ranking')">${t('leaderboard')}</button></section>
   <section class="card" style="text-align:center;margin-top:16px"><h2>📱 ${t('download')}</h2>
     <p class="muted">${t('comingSoon')}</p>
-    <a class="btn" href="/ne-esports-bd.apk" download style="display:inline-block;text-decoration:none">${t('install')}</a></section>
+    <a class="btn" href="/NE%20ESPORTS%20BD%20App.apk" download style="display:inline-block;text-decoration:none">${t('install')}</a></section>
   <div class="grid">
     <div class="card"><div class="big">${c.players}</div>${t('players')}</div>
     <div class="card"><div class="big">${c.tournaments}</div>${t('totalT')}</div>
