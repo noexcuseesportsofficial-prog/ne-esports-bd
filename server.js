@@ -4,6 +4,7 @@
 const express = require('express');
 const crypto = require('crypto');
 const path = require('path');
+const zlib = require('zlib');
 
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -252,9 +253,26 @@ async function sendPush(userId, title, body, tournamentId) {
     return { sent: tokens.length };
   } catch (e) { console.error('push', e.message); return { error: e.message }; }
 }
+/* Live notification stream (SSE): instant delivery while app is open */
+const sseClients = new Map(); /* userId -> Set<res> */
+function sseEmit(userId, payload) {
+  const set = sseClients.get(userId); if (!set || !set.size) return;
+  const data = 'event: notification\ndata: ' + JSON.stringify(payload) + '\n\n';
+  for (const res of [...set]) { try { res.write(data); } catch { set.delete(res); } }
+}
 async function notify(userId, type, title, body = '', tournamentId = null) {
-  try { await q('INSERT INTO notifications(user_id,type,title,body,tournament_id,created_at) VALUES(?,?,?,?,?,?)',
-    [userId, type, String(title).slice(0, 200), String(body).slice(0, 500), tournamentId, now()]); } catch (e) { console.error('notify', e.message); }
+  let row = null;
+  try {
+    const rows = await q('INSERT INTO notifications(user_id,type,title,body,tournament_id,created_at) VALUES(?,?,?,?,?,?) RETURNING *',
+      [userId, type, String(title).slice(0, 200), String(body).slice(0, 500), tournamentId, now()]);
+    row = rows[0] || null;
+  } catch (e) { console.error('notify', e.message); }
+  if (row) {
+    try {
+      const unread = await one('SELECT COUNT(*) AS c FROM notifications WHERE user_id=? AND is_read=0', [userId]);
+      sseEmit(userId, { notification: row, unread: Number(unread.c) });
+    } catch {}
+  }
   sendPush(userId, title, body, tournamentId); // fire-and-forget, never blocks
 }
 async function notifyJoined(t, type, title, body) {
@@ -355,6 +373,28 @@ async function verifyOtp(userId, purpose, code) {
 /* ---------------- app ---------------- */
 const app = express();
 app.use(express.json({ limit: '2mb' }));
+app.disable('x-powered-by');
+/* Speed: gzip text/JSON responses (skip SSE stream + APK downloads) */
+app.use((req, res, next) => {
+  if (req.path === '/api/notifications/stream' || !/gzip/.test(req.headers['accept-encoding'] || '')) return next();
+  const chunks = []; const write = res.write.bind(res), end = res.end.bind(res);
+  res.write = (c, ...a) => { if (c) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)); const cb = a.find(x => typeof x === 'function'); if (cb) cb(); return true; };
+  res.end = (c, ...a) => {
+    if (c && typeof c !== 'function') chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c));
+    const cb = [c, ...a].find(x => typeof x === 'function');
+    let buf = Buffer.concat(chunks);
+    const type = String(res.getHeader('content-type') || '');
+    if (buf.length > 1024 && /json|text|javascript|css|html|svg|manifest/.test(type) && !res.getHeader('content-encoding')) {
+      buf = zlib.gzipSync(buf, { level: 6 });
+      res.setHeader('content-encoding', 'gzip');
+      res.setHeader('vary', 'Accept-Encoding');
+      res.removeHeader('content-length');
+    }
+    res.write = write; res.end = end;
+    return end(buf, cb);
+  };
+  next();
+});
 /* Latest APK only — count real downloads in settings.apk_downloads */
 app.use(async (req, res, next) => {
   let p = req.path; try { p = decodeURIComponent(req.path); } catch {}
@@ -374,18 +414,32 @@ app.use((req, res, next) => {
   if (p !== '/NE ESPORTS BD Admin.apk' && p !== '/ne-admin.apk') return next();
   res.download(path.join(__dirname, 'NE ESPORTS BD Admin.apk'), 'NE ESPORTS BD Admin.apk');
 });
-app.use(express.static(__dirname));
+app.use(express.static(__dirname, {
+  etag: true, lastModified: true,
+  setHeaders(res, filePath) {
+    if (/\.(jpg|jpeg|png|svg|webp|ico)$/i.test(filePath))
+      res.setHeader('cache-control', 'public, max-age=86400, stale-while-revalidate=604800');
+    else if (/\.(js|css|html|webmanifest)$/i.test(filePath))
+      res.setHeader('cache-control', 'public, max-age=0, must-revalidate'); /* ETag 304 = fast + always fresh update */
+  }
+}));
 app.get('/health', (req, res) => res.json({ ok: true, app: 'NE ESPORTS BD', db: pgPool ? 'postgres' : 'sqlite-local' }));
 const wrap = fn => (req, res) => fn(req, res).catch(e => { console.error(e); res.status(400).json({ error: e.message || 'Error' }); });
 
+let stateCache = null, stateCacheAt = 0;
 app.get('/api/state', wrap(async (req, res) => {
+  if (stateCache && Date.now() - stateCacheAt < 2000) return res.json(stateCache); /* 2s micro-cache */
   const tournaments = await q('SELECT * FROM tournaments ORDER BY id DESC LIMIT 50');
+  const allParts = tournaments.length ? await q(`SELECT e.tournament_id, e.game_names, e.team_size, e.position, e.kills, e.paid, u.username
+    FROM entries e JOIN users u ON u.id=e.user_id WHERE e.tournament_id IN (${tournaments.map(() => '?').join(',')}) ORDER BY e.id`,
+    tournaments.map(t => t.id)) : [];
+  const partsByT = {};
+  for (const e of allParts) (partsByT[e.tournament_id] = partsByT[e.tournament_id] || []).push(e);
   for (const t of tournaments) {
     t.starts_at = normalizeStart(t.starts_at) || t.starts_at || '';
-    const c = await one('SELECT COALESCE(SUM(COALESCE(team_size,1)),0) AS c FROM entries WHERE tournament_id=?', [t.id]);
-    t.joined = Number(c.c); delete t.room_id; delete t.room_pass;
-    const parts = await q(`SELECT e.game_names, e.team_size, e.position, e.kills, e.paid, u.username
-      FROM entries e JOIN users u ON u.id=e.user_id WHERE e.tournament_id=? ORDER BY e.id`, [t.id]);
+    const parts = partsByT[t.id] || [];
+    t.joined = parts.reduce((sum, e) => sum + (e.team_size || 1), 0);
+    delete t.room_id; delete t.room_pass;
     t.participants = [];
     for (const e of parts) {
       const names = String(e.game_names || '').split('\n').map(x => x.trim()).filter(Boolean);
@@ -423,14 +477,16 @@ app.get('/api/state', wrap(async (req, res) => {
   const paid = await one("SELECT COALESCE(SUM(amount),0) AS s FROM transactions WHERE type IN ('prize','kill') AND status='completed'");
   const dl = await one("SELECT value FROM settings WHERE key='apk_downloads'");
   const sup = await getSupport();
-  const cz = await getCustomize();
+  const cz = czPre;
   const winners = await q(`SELECT u.username, e.position, e.kills, t.name AS tournament FROM entries e
     JOIN users u ON u.id=e.user_id JOIN tournaments t ON t.id=e.tournament_id
     WHERE e.position IS NOT NULL ORDER BY e.id DESC LIMIT 10`);
   const enabledModes = MODES.filter(m => !cz.disabledModes.includes(m));
-  res.json({ modes: enabledModes, modeCounts, tournaments, leaderboard: cz.leaderboardEnabled ? leaderboard : [], leaderboardWeekly: cz.leaderboardEnabled ? leaderboardWeekly : [], leaderboardMonthly: cz.leaderboardEnabled ? leaderboardMonthly : [], leaderboardLifetime: cz.leaderboardEnabled ? leaderboardLifetime : [],
+  const payload = { modes: enabledModes, modeCounts, tournaments, leaderboard: cz.leaderboardEnabled ? leaderboard : [], leaderboardWeekly: cz.leaderboardEnabled ? leaderboardWeekly : [], leaderboardMonthly: cz.leaderboardEnabled ? leaderboardMonthly : [], leaderboardLifetime: cz.leaderboardEnabled ? leaderboardLifetime : [],
     referLeaderboard: cz.referEnabled ? referLeaderboard.map(r => ({ username: r.username, name: r.name, referrals: Number(r.referrals), earned: Number(r.earned) })) : [], announcements: cz.announcementsEnabled ? announcements : [], paymentMethods, winners, support: (cz.supportEnabled && sup.url) ? sup : null, customize: cz,
-    counters: { players: Number(players.c), tournaments: Number(matches.c), prizePaid: Number(paid.s), downloads: Number((dl && dl.value) || 0), modes: enabledModes.length } });
+    counters: { players: Number(players.c), tournaments: Number(matches.c), prizePaid: Number(paid.s), downloads: Number((dl && dl.value) || 0), modes: enabledModes.length } };
+  stateCache = payload; stateCacheAt = Date.now();
+  res.json(payload);
 }));
 
 /* ---- auth ---- */
@@ -549,6 +605,16 @@ app.get('/api/notifications', auth, wrap(async (req, res) => {
   const unread = await one('SELECT COUNT(*) AS c FROM notifications WHERE user_id=? AND is_read=0', [req.user.id]);
   res.json({ notifications: rows, unread: Number(unread.c) });
 }));
+app.get('/api/notifications/stream', auth, (req, res) => {
+  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform',
+    connection: 'keep-alive', 'x-accel-buffering': 'no' });
+  res.write('retry: 3000\n\n');
+  const uid = req.user.id;
+  if (!sseClients.has(uid)) sseClients.set(uid, new Set());
+  sseClients.get(uid).add(res);
+  const beat = setInterval(() => { try { res.write(': ping\n\n'); } catch {} }, 25000);
+  req.on('close', () => { clearInterval(beat); const set = sseClients.get(uid); if (set) { set.delete(res); if (!set.size) sseClients.delete(uid); } });
+});
 app.post('/api/push-token', auth, wrap(async (req, res) => {
   const token = String((req.body || {}).token || '').trim();
   if (!token || token.length < 20) return res.status(400).json({ error: 'Invalid push token' });
@@ -883,5 +949,6 @@ app.post('/api/admin/test-email', auth, ownerOnly, wrap(async (req, res) => {
 /* Dedicated Admin Panel link (login + Owner/Admin role enforced in app + API) */
 app.get(['/admin', '/admin/'], (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
-initDb().then(() => app.listen(PORT, () => console.log('NE ESPORTS BD running on port ' + PORT + (pgPool ? ' (Postgres)' : ' (local SQLite)'))))
+initDb().then(() => { const srv = app.listen(PORT, () => console.log('NE ESPORTS BD running on port ' + PORT + (pgPool ? ' (Postgres)' : ' (local SQLite)')));
+  srv.keepAliveTimeout = 65000; srv.headersTimeout = 66000; })
   .catch(e => { console.error('DB init failed', e); process.exit(1); });

@@ -1486,6 +1486,7 @@ function notifIcon(type) {
 function notificationsPage() {
   const list = (me && me.notifications) || [];
   return `<div class="pageHead"><button class="backBtn" onclick="showPage('profile')">←</button><h2>🔔 ${L('নোটিফিকেশন','Notifications')}</h2>
+    <button class="chip" onclick="toggleNotifSound()" title="${L('নোটিফিকেশন সাউন্ড','Notification sound')}">${notifSoundOn() ? '🔊' : '🔇'}</button>
     ${unreadCount() ? `<button class="chip" onclick="markAllNotifsRead()">${L('সব পড়া হয়েছে','Mark all read')}</button>` : ''}</div>
   <div class="notifList">${list.map(n => `<button class="notifRow ${n.is_read ? '' : 'unread'}" onclick="openNotification(${n.id}, ${n.tournament_id || 'null'})">
     <span class="notifIcon">${notifIcon(n.type)}</span>
@@ -1506,7 +1507,43 @@ async function openNotification(id, tournamentId) {
   if (tournamentId && state && state.tournaments.some(x => x.id === tournamentId)) openMatch(tournamentId);
   else render();
 }
+/* Notification sound: generated chime (no file needed). Room ID = urgent triple chime. */
+let audioCtx = null;
+function notifSoundOn() { return localStorage.getItem('notifSound') !== 'off'; }
+function toggleNotifSound() {
+  localStorage.setItem('notifSound', notifSoundOn() ? 'off' : 'on');
+  if (notifSoundOn()) playNotifSound('gift');
+  render();
+}
+function unlockAudio() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch {}
+}
+['touchstart','click','keydown'].forEach(ev => document.addEventListener(ev, unlockAudio, { passive: true }));
+function playNotifSound(type) {
+  if (!notifSoundOn()) return;
+  try {
+    unlockAudio(); if (!audioCtx) return;
+    const urgent = type === 'room';
+    const notes = urgent ? [880, 1174.66, 1567.98, 1174.66, 1567.98] : [880, 1318.51];
+    const t0 = audioCtx.currentTime + 0.02;
+    notes.forEach((freq, i) => {
+      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+      osc.type = 'sine'; osc.frequency.value = freq;
+      const start = t0 + i * (urgent ? 0.16 : 0.14);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(urgent ? 0.5 : 0.32, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.42);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(start); osc.stop(start + 0.45);
+    });
+  } catch {}
+}
 function showNotifBanner(n) {
+  playNotifSound(n.type);
+  try { if (navigator.vibrate) navigator.vibrate(n.type === 'room' ? [250,100,250,100,400] : [140,60,140]); } catch {}
   showToast(n.title, n.body || '', 'success');
   try {
     if ('Notification' in window && Notification.permission === 'granted')
@@ -1514,24 +1551,60 @@ function showNotifBanner(n) {
     else if ('Notification' in window && Notification.permission === 'default')
       Notification.requestPermission().catch(() => {});
   } catch {}
-  try { if (navigator.vibrate) navigator.vibrate(120); } catch {}
+}
+function handleFreshNotifs(fresh, unread) {
+  fresh = (fresh || []).filter(n => n && n.id > lastNotifId);
+  if (!fresh.length) {
+    if (typeof unread === 'number' && me && unread !== unreadCount()) { me.unreadNotifications = unread; updateBellChip(); }
+    return;
+  }
+  lastNotifId = Math.max(lastNotifId, ...fresh.map(n => n.id));
+  me.notifications = [...fresh, ...(me.notifications || [])].slice(0, 50);
+  if (typeof unread === 'number') me.unreadNotifications = unread;
+  else me.unreadNotifications = unreadCount() + fresh.length;
+  fresh.slice().reverse().forEach((n, i) => setTimeout(() => showNotifBanner(n), i * 900));
+  if (fresh.some(n => n.type === 'room'))
+    load(false).then(() => { if (['notifications','matchDetail','tournaments'].includes(page)) render(); else updateBellChip(); });
+  else if (page === 'notifications') render(); else updateBellChip();
 }
 async function pollNotifications() {
-  if (!IS_APP || !token || !me) return;
+  if (!(IS_APP || ADMIN_ROUTE) || !token || !me) return;
   try {
     const r = await api('/api/notifications?since=' + lastNotifId);
-    const fresh = (r.notifications || []).filter(n => n.id > lastNotifId);
-    if (fresh.length) {
-      lastNotifId = Math.max(lastNotifId, ...fresh.map(n => n.id));
-      me.notifications = [...fresh, ...(me.notifications || [])].slice(0, 50);
-      me.unreadNotifications = r.unread;
-      fresh.slice().reverse().forEach((n, i) => setTimeout(() => showNotifBanner(n), i * 900));
-      if (fresh.some(n => n.type === 'room')) load(false).then(() => { if (page === 'notifications' || page === 'matchDetail' || page === 'tournaments') render(); else updateBellChip(); });
-      else updateBellChip();
-    } else if (typeof r.unread === 'number' && r.unread !== unreadCount()) {
-      me.unreadNotifications = r.unread; updateBellChip();
-    }
+    handleFreshNotifs(r.notifications || [], r.unread);
   } catch {}
+}
+/* Instant stream (SSE over fetch so Authorization header works); poll is only a safety net */
+let notifStreamAbort = null, notifStreamRetry = 0;
+async function startNotifStream() {
+  if (!(IS_APP || ADMIN_ROUTE) || !token || !me || notifStreamAbort) return;
+  const ctrl = new AbortController(); notifStreamAbort = ctrl;
+  try {
+    const r = await fetch('/api/notifications/stream', {
+      headers: { authorization: 'Bearer ' + token }, signal: ctrl.signal });
+    if (!r.ok || !r.body) throw new Error('stream ' + r.status);
+    notifStreamRetry = 0;
+    const reader = r.body.getReader(), decoder = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let idx;
+      while ((idx = buf.indexOf('\n\n')) >= 0) {
+        const block = buf.slice(0, idx); buf = buf.slice(idx + 2);
+        const line = block.split('\n').find(l => l.startsWith('data:'));
+        if (!line) continue;
+        try { const d = JSON.parse(line.slice(5).trim());
+          if (d.notification) handleFreshNotifs([d.notification], d.unread); } catch {}
+      }
+    }
+  } catch (e) { /* fall through to reconnect */ }
+  if (notifStreamAbort === ctrl) notifStreamAbort = null;
+  if ((IS_APP || ADMIN_ROUTE) && token && me) {
+    notifStreamRetry = Math.min(notifStreamRetry + 1, 6);
+    setTimeout(() => { pollNotifications(); startNotifStream(); }, 1500 * notifStreamRetry);
+  }
 }
 function updateBellChip() {
   const chip = $('#userChip');
@@ -1541,9 +1614,138 @@ function startNotifPolling() {
   if (notifPollTimer) clearInterval(notifPollTimer);
   if (me && me.notifications && me.notifications.length)
     lastNotifId = Math.max(lastNotifId, ...me.notifications.map(n => n.id));
-  notifPollTimer = setInterval(pollNotifications, 12000);
+  notifPollTimer = setInterval(pollNotifications, 30000); /* safety net; SSE is instant */
+  startNotifStream();
+  if (!window.__notifWakeInit) { window.__notifWakeInit = true;
+    const wake = () => { pollNotifications(); startNotifStream(); };
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+    window.addEventListener('focus', wake); window.addEventListener('online', wake);
+  }
 }
 
 /* start live countdown after every render */
 const _renderV3 = render;
 render = async function () { await _renderV3(); startCountdownTicker(); };
+
+/* ===== Pull-to-refresh (player app + admin panel/app) =====
+   Swipe down from the very top -> spinner -> reload latest data
+   (matches, wallet, notifications, admin lists) in place.
+   No logout, no full page reload, unsaved form typing is preserved. */
+(function initPullToRefresh() {
+  if (window.__ptrInit) return; window.__ptrInit = true;
+  const THRESHOLD = 72; /* px of finger travel needed */
+  let startX = 0, startY = 0, pulling = false, pullDist = 0, busy = false, eligible = false;
+
+  const ind = document.createElement('div');
+  ind.id = 'ptrIndicator';
+  ind.innerHTML = '<span class="ptrSpin"></span><span class="ptrText"></span>';
+  document.body.appendChild(ind);
+  const spinEl = ind.querySelector('.ptrSpin');
+  const textEl = ind.querySelector('.ptrText');
+
+  function setIndicator(dist, mode) {
+    /* mode: '' hidden | 'pull' | 'ready' | 'busy' | 'done' */
+    if (!mode) { ind.className = ''; ind.style.transform = 'translate(-50%,-70px)'; return; }
+    ind.className = 'show ' + mode;
+    const y = mode === 'busy' || mode === 'done' ? 14 : Math.min(56, dist * 0.45) - 46;
+    ind.style.transform = `translate(-50%,${y}px)`;
+    spinEl.style.transform = mode === 'pull' || mode === 'ready'
+      ? `rotate(${Math.min(360, dist * 3)}deg)` : '';
+    textEl.textContent =
+      mode === 'ready' ? L('ছেড়ে দিন, রিফ্রেশ হবে', 'Release to refresh') :
+      mode === 'busy' ? L('রিফ্রেশ হচ্ছে...', 'Refreshing...') :
+      mode === 'done' ? L('আপডেট হয়েছে ✓', 'Updated ✓') :
+      L('টানুন রিফ্রেশ করতে', 'Pull to refresh');
+  }
+
+  function snapshotForms() {
+    const saved = {};
+    document.querySelectorAll('input[id],textarea[id],select[id]').forEach(el => {
+      if (['password', 'file'].includes(el.type)) return; /* never carry secrets/files */
+      saved[el.id] = el.type === 'checkbox' || el.type === 'radio'
+        ? { checked: el.checked } : { value: el.value };
+    });
+    return saved;
+  }
+  function restoreForms(saved) {
+    Object.entries(saved).forEach(([id, v]) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if ('checked' in v) el.checked = v.checked; else if (el.value !== v.value) el.value = v.value;
+    });
+  }
+
+  async function doRefresh() {
+    if (busy) return; busy = true;
+    setIndicator(0, 'busy');
+    const saved = snapshotForms();
+    try {
+      state = await api('/api/state'); bootDone();
+      if (token && (IS_APP || ADMIN_ROUTE)) {
+        try { me = await api('/api/me'); } catch (e) { /* transient error: keep session, never log out on refresh */ }
+      }
+      if (page === 'admin' || ADMIN_ROUTE) adminState = null; /* admin lists refetch */
+      if (me && me.notifications && me.notifications.length)
+        lastNotifId = Math.max(lastNotifId, ...me.notifications.map(n => n.id));
+      await render();
+      restoreForms(saved);
+      setIndicator(0, 'done');
+    } catch (e) {
+      toastErr(L('রিফ্রেশ হয়নি, ইন্টারনেট চেক করে আবার টানুন', 'Refresh failed, check internet and pull again'));
+      setIndicator(0, '');
+    }
+    setTimeout(() => { setIndicator(0, ''); busy = false; }, 650);
+  }
+  window.__pullRefresh = doRefresh; /* for testing */
+
+  function scrollTopNow() {
+    return Math.max(window.scrollY || 0, document.documentElement.scrollTop || 0, document.body.scrollTop || 0);
+  }
+  function blockedTarget(t) {
+    if (!t || !t.closest) return true;
+    /* Don't hijack typing, sheets/modals, or inner scroll areas */
+    if (t.closest('input,textarea,select,[contenteditable="true"],.sheetOverlay,.joinSheet')) return true;
+    let el = t;
+    while (el && el !== document.body) {
+      if (el.scrollHeight > el.clientHeight + 4 && el.scrollTop > 0 &&
+          /(auto|scroll)/.test(getComputedStyle(el).overflowY)) return true;
+      el = el.parentElement;
+    }
+    return false;
+  }
+
+  document.addEventListener('touchstart', e => {
+    eligible = false; pulling = false; pullDist = 0;
+    if (busy || e.touches.length !== 1) return;
+    if (scrollTopNow() > 0) return;            /* only from the very top */
+    if (joinOpen) return;                       /* join sheet open */
+    if (blockedTarget(e.target)) return;
+    startX = e.touches[0].clientX; startY = e.touches[0].clientY;
+    eligible = true;
+  }, { passive: true });
+
+  document.addEventListener('touchmove', e => {
+    if (!eligible || busy || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - startX;
+    const dy = e.touches[0].clientY - startY;
+    if (!pulling) {
+      if (dy < 8) { if (dy < -8 || Math.abs(dx) > 24) eligible = false; return; }
+      if (Math.abs(dx) > dy) { eligible = false; return; } /* horizontal swipe: leave it */
+      if (scrollTopNow() > 0) { eligible = false; return; }
+      pulling = true;
+    }
+    if (dy <= 0) { pullDist = 0; setIndicator(0, ''); return; }
+    pullDist = dy;
+    e.preventDefault(); /* stop page bounce / native refresh, we handle it */
+    setIndicator(pullDist, pullDist >= THRESHOLD ? 'ready' : 'pull');
+  }, { passive: false });
+
+  function endTouch() {
+    if (!eligible && !pulling) return;
+    const go = pulling && pullDist >= THRESHOLD;
+    eligible = false; pulling = false; pullDist = 0;
+    if (go) doRefresh(); else if (!busy) setIndicator(0, '');
+  }
+  document.addEventListener('touchend', endTouch, { passive: true });
+  document.addEventListener('touchcancel', endTouch, { passive: true });
+})();
