@@ -7,7 +7,51 @@ const path = require('path');
 
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
-const MODES = ['Solo BR','Duo BR','Pro League','Survival','CS 4 vs 4','Clash Squad','Lone Wolf','CS Headshot','Lose 2 Win','Free Match','BR Solo','BR Duo','BR Squad','CS Solo','CS Duo','CS Squad','Lone Wolf Solo','Last Win'];
+const MODES = ['Solo BR','Duo BR','Pro League','Survival','CS 4 vs 4','Clash Squad','Lone Wolf','CS Headshot','Lose 2 Win','Free Match','BR Squad','CS Solo','CS Duo','CS Squad','Last Win'];
+const MODE_ALIASES = { 'BR Solo':'Solo BR', 'BR Duo':'Duo BR', 'Lone Wolf Solo':'Lone Wolf' };
+const canonicalMode = m => MODE_ALIASES[m] || m;
+const PAYMENT_SLOTS = ['bKash','Nagad','Rocket'];
+function paymentSlotsIn(name) {
+  const n = String(name || '').toLowerCase(); const out = [];
+  if (/bkash|বিকাশ/.test(n)) out.push('bKash');
+  if (/nagad|নগদ/.test(n)) out.push('Nagad');
+  if (/rocket|রকেট/.test(n)) out.push('Rocket');
+  return out;
+}
+const canonicalPaymentSlot = name => paymentSlotsIn(name)[0] || null;
+async function ensurePaymentSlots() {
+  const rows = await q('SELECT * FROM payment_methods ORDER BY id');
+  const best = {};
+  for (const r of rows) {
+    for (const slot of paymentSlotsIn(r.name)) {
+      const cur = best[slot];
+      const score = x => (x.active ? 2 : 0) + (String(x.number || '').trim() ? 1 : 0);
+      if (!cur || score(r) > score(cur)) best[slot] = r;
+    }
+  }
+  const keepIds = new Set(Object.values(best).map(r => r.id));
+  for (const r of rows) if (!keepIds.has(r.id)) await q('DELETE FROM payment_methods WHERE id=?', [r.id]);
+  const usedIds = new Set();
+  for (const slot of PAYMENT_SLOTS) {
+    const r = best[slot];
+    if (r && !usedIds.has(r.id)) { usedIds.add(r.id); await q('UPDATE payment_methods SET name=? WHERE id=?', [slot, r.id]); }
+    else if (r) await q('INSERT INTO payment_methods(name,number,instructions,active) VALUES(?,?,?,?)', [slot, r.number || '', r.instructions || '', r.active ? 1 : 0]);
+    else await q('INSERT INTO payment_methods(name,number,instructions,active) VALUES(?,?,?,0)', [slot, '', '']);
+  }
+}
+async function activePaymentMethods() {
+  const rows = await q('SELECT * FROM payment_methods WHERE active=1');
+  return rows.filter(m => PAYMENT_SLOTS.includes(m.name) && String(m.number || '').trim())
+    .sort((a, b) => PAYMENT_SLOTS.indexOf(a.name) - PAYMENT_SLOTS.indexOf(b.name));
+}
+async function requireActiveMethod(method) {
+  const slot = canonicalPaymentSlot(method);
+  if (!slot) throw new Error('সঠিক পেমেন্ট মেথড বেছে নিন / Choose a valid payment method');
+  const row = await one('SELECT * FROM payment_methods WHERE name=?', [slot]);
+  if (!row || !row.active || !String(row.number || '').trim())
+    throw new Error(slot + ' এখন চালু নেই / ' + slot + ' is not available right now');
+  return slot;
+}
 const LEVELS = [[0,'Rookie'],[100,'Fighter'],[300,'Elite'],[700,'Pro'],[1500,'Master'],[3000,'Legend'],[6000,'Mythic']];
 
 /* ---------------- DB layer (Postgres in prod, SQLite locally) ---------------- */
@@ -82,6 +126,7 @@ async function initDb() {
     for (const u of us) await q('UPDATE users SET winning_balance=? WHERE id=?', [Math.max(0, Math.min(u.balance || 0, u.verified_winnings || 0)), u.id]);
     await q("INSERT INTO settings(key,value) VALUES('winning_backfill_v1','1')");
   }
+  await ensurePaymentSlots();
 }
 const now = () => new Date().toISOString();
 async function audit(actor, action, detail = '') { try { await q('INSERT INTO audit(actor_id,action,detail,created_at) VALUES(?,?,?,?)', [actor || null, action, String(detail).slice(0, 500), now()]); } catch {} }
@@ -203,7 +248,7 @@ app.get('/api/state', wrap(async (req, res) => {
   const leaderboard = await q("SELECT username,name,verified_winnings,wins,matches FROM users WHERE verified=1 ORDER BY verified_winnings DESC, wins DESC LIMIT 20");
   const modeCounts = {};
   for (const m of MODES) modeCounts[m] = 0;
-  for (const r of await q("SELECT mode, COUNT(*) AS c FROM tournaments WHERE status='open' GROUP BY mode")) modeCounts[r.mode] = Number(r.c);
+  for (const r of await q("SELECT mode, COUNT(*) AS c FROM tournaments WHERE status='open' GROUP BY mode")) { const cm = canonicalMode(r.mode); modeCounts[cm] = (modeCounts[cm] || 0) + Number(r.c); }
   const monthPrefix = new Date().toISOString().slice(0, 7);
   const monthlyRows = await q(`SELECT u.id, u.username, u.name, u.wins, COALESCE(SUM(CASE WHEN t.type IN ('prize','kill') AND substr(t.created_at,1,7)=? THEN t.amount ELSE 0 END),0) AS earnings
     FROM users u LEFT JOIN transactions t ON t.user_id=u.id AND t.status='completed' WHERE u.verified=1 GROUP BY u.id, u.username, u.name, u.wins ORDER BY earnings DESC LIMIT 20`, [monthPrefix]);
@@ -221,7 +266,7 @@ app.get('/api/state', wrap(async (req, res) => {
     COALESCE((SELECT SUM(amount) FROM transactions WHERE user_id=u.id AND type='referral' AND status='completed'),0) AS earned
     FROM users u LEFT JOIN users r ON r.referred_by=u.id WHERE u.verified=1 GROUP BY u.id, u.username, u.name ORDER BY referrals DESC, earned DESC LIMIT 20`);
   const announcements = await q('SELECT * FROM announcements WHERE active=1 ORDER BY id DESC LIMIT 5');
-  const paymentMethods = (await q('SELECT * FROM payment_methods WHERE active=1')).filter(m => !/rocket|রকেট/i.test(m.name || ''));
+  const paymentMethods = await activePaymentMethods();
   const players = await one('SELECT COUNT(*) AS c FROM users WHERE verified=1');
   const matches = await one('SELECT COUNT(*) AS c FROM tournaments');
   const paid = await one("SELECT COALESCE(SUM(amount),0) AS s FROM transactions WHERE type IN ('prize','kill') AND status='completed'");
@@ -383,9 +428,9 @@ app.post('/api/join', auth, wrap(async (req, res) => {
 app.post('/api/deposit', auth, wrap(async (req, res) => {
   const { method, amount, sender, trxid, screenshot } = req.body || {};
   if (!(Number(amount) > 0) || !method || !sender || !trxid) throw new Error('সব তথ্য দিন / Fill deposit details');
-  if (/rocket|রকেট/i.test(String(method))) throw new Error('শুধু bKash বা Nagad-এ ডিপোজিট করা যাবে / Deposit via bKash or Nagad only');
+  const slot = await requireActiveMethod(method);
   await q('INSERT INTO deposits(user_id,method,amount,sender,trxid,screenshot,created_at) VALUES(?,?,?,?,?,?,?)',
-    [req.user.id, method, Number(amount), sender, trxid, String(screenshot || '').slice(0, 500), now()]);
+    [req.user.id, slot, Number(amount), sender, trxid, String(screenshot || '').slice(0, 500), now()]);
   await ledger(req.user.id, 'deposit', Number(amount), 'pending', trxid);
   res.json({ ok: true, message: 'Deposit request sent / ডিপোজিট রিকোয়েস্ট পাঠানো হয়েছে' });
 }));
@@ -393,7 +438,7 @@ app.post('/api/withdraw', auth, wrap(async (req, res) => {
   const { method, amount, number } = req.body || {};
   const amt = Number(amount);
   if (!(amt > 0) || !method || !number) throw new Error('সব তথ্য দিন');
-  if (!['bKash','Nagad'].includes(method)) throw new Error('শুধু bKash বা Nagad বেছে নিন / Choose bKash or Nagad');
+  const slot = await requireActiveMethod(method);
   if (amt < 100) throw new Error('সর্বনিম্ন উত্তোলন ১০০ টাকা / Minimum withdrawal is 100 BDT');
   if (amt > 25000) throw new Error('সর্বোচ্চ উত্তোলন ২৫,০০০ টাকা / Maximum withdrawal is 25,000 BDT');
   const dhakaDay = d => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
@@ -405,7 +450,7 @@ app.post('/api/withdraw', auth, wrap(async (req, res) => {
   const deducted = await q('UPDATE users SET balance=balance-?, winning_balance=winning_balance-? WHERE id=? AND winning_balance>=? AND balance>=? RETURNING id',
     [amt, amt, req.user.id, amt, amt]);
   if (!deducted.length) throw new Error('Insufficient winning balance / Winning Balance কম');
-  await q('INSERT INTO withdrawals(user_id,method,amount,number,created_at) VALUES(?,?,?,?,?)', [req.user.id, method, amt, number, now()]);
+  await q('INSERT INTO withdrawals(user_id,method,amount,number,created_at) VALUES(?,?,?,?,?)', [req.user.id, slot, amt, number, now()]);
   await ledger(req.user.id, 'withdrawal', -amt, 'pending', number);
   res.json({ ok: true });
 }));
@@ -444,12 +489,13 @@ app.get('/api/admin/state', auth, adminOnly, wrap(async (req, res) => {
     deposits: await q('SELECT d.*, u.username, u.player_id FROM deposits d JOIN users u ON u.id=d.user_id ORDER BY d.id DESC LIMIT 50'),
     withdrawals: await q('SELECT w.*, u.username, u.player_id FROM withdrawals w JOIN users u ON u.id=w.user_id ORDER BY w.id DESC LIMIT 50'),
     tickets: await q('SELECT t.*, u.username FROM tickets t JOIN users u ON u.id=t.user_id ORDER BY t.id DESC LIMIT 50'),
-    paymentMethods: await q('SELECT * FROM payment_methods'),
+    paymentMethods: (await q('SELECT * FROM payment_methods')).filter(m => PAYMENT_SLOTS.includes(m.name)).sort((a,b) => PAYMENT_SLOTS.indexOf(a.name) - PAYMENT_SLOTS.indexOf(b.name)),
     announcements: await q('SELECT * FROM announcements ORDER BY id DESC'),
     audit: req.user.role === 'owner' ? await q('SELECT * FROM audit ORDER BY id DESC LIMIT 100') : [] });
 }));
 app.post('/api/admin/tournament', auth, adminOnly, wrap(async (req, res) => {
   const b = req.body || {};
+  b.mode = canonicalMode(b.mode);
   if (!MODES.includes(b.mode)) throw new Error('Invalid mode');
   const rows = await q(`INSERT INTO tournaments(name,mode,entry_fee,prize1,prize2,prize3,per_kill,special,slots,starts_at,deadline,rules,status,created_at,map)
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`,
@@ -519,11 +565,21 @@ app.post('/api/admin/review-withdraw', auth, adminOnly, wrap(async (req, res) =>
 }));
 app.post('/api/admin/payment-method', auth, ownerOnly, wrap(async (req, res) => {
   const b = req.body || {};
-  if (/rocket|রকেট/i.test(String(b.name || ''))) throw new Error('শুধু bKash বা Nagad যোগ করা যাবে / Only bKash or Nagad allowed');
-  if (b.id) await q('UPDATE payment_methods SET name=?,number=?,instructions=?,active=? WHERE id=?', [b.name, b.number, b.instructions || '', b.active ? 1 : 0, Number(b.id)]);
-  else await q('INSERT INTO payment_methods(name,number,instructions,active) VALUES(?,?,?,1)', [b.name, b.number, b.instructions || '']);
-  await audit(req.user.id, 'payment_method', b.name);
-  res.json({ ok: true });
+  const slot = canonicalPaymentSlot(b.slot || b.name);
+  if (!slot) throw new Error('শুধু bKash, Nagad বা Rocket / Only bKash, Nagad or Rocket');
+  await ensurePaymentSlots();
+  if (b.action === 'remove') {
+    await q("UPDATE payment_methods SET number='', instructions='', active=0 WHERE name=?", [slot]);
+    await audit(req.user.id, 'payment_method_remove', slot);
+    return res.json({ ok: true, slot, removed: true });
+  }
+  const number = String(b.number || '').trim().slice(0, 30);
+  const instructions = String(b.instructions || '').slice(0, 200);
+  const active = b.active ? 1 : 0;
+  if (active && !number) throw new Error(slot + '-এর নম্বর ছাড়া চালু করা যাবে না / Add a number before activating ' + slot);
+  await q('UPDATE payment_methods SET number=?, instructions=?, active=? WHERE name=?', [number, instructions, active, slot]);
+  await audit(req.user.id, 'payment_method', slot + (active ? ' active' : ' inactive'));
+  res.json({ ok: true, slot, active: !!active });
 }));
 app.post('/api/admin/announcement', auth, adminOnly, wrap(async (req, res) => {
   await q('INSERT INTO announcements(title,body,active,created_at) VALUES(?,?,1,?)', [req.body.title, req.body.body, now()]);

@@ -10,7 +10,7 @@ const T = {
     download:'অ্যাপ ডাউনলোড করুন', join:'টুর্নামেন্টে জয়েন করুন', leaderboard:'লিডারবোর্ড দেখুন', how:'কীভাবে খেলবেন',
     step1:'অ্যাপ ইনস্টল করুন', step1d:'নিচের বাটনে চাপ দিয়ে APK ডাউনলোড করে ফোনে ইনস্টল করুন।',
     step2:'অ্যাকাউন্ট খুলুন', step2d:'নাম, ইউজারনেম, Gmail আর মোবাইল নম্বর দিয়ে অ্যাকাউন্ট খুলুন, Gmail-এর কোড দিয়ে verify করুন।',
-    step3:'টাকা যোগ করুন', step3d:'bKash/Nagad-এ টাকা পাঠিয়ে TrxID দিন, অ্যাডমিন যাচাই করে ওয়ালেটে যোগ করবেন।',
+    step3:'টাকা যোগ করুন', step3d:'চালু পেমেন্ট মেথডে টাকা পাঠিয়ে TrxID দিন, অ্যাডমিন যাচাই করে ওয়ালেটে যোগ করবেন।',
     step4:'ম্যাচ খেলুন ও জিতুন', step4d:'টুর্নামেন্টে জয়েন করুন, রুম আইডি পেয়ে খেলুন, জিতলে প্রাইজ ওয়ালেটে যাবে।',
     modes:'টুর্নামেন্ট মোড', featured:'চলমান টুর্নামেন্ট', winners:'সাম্প্রতিক বিজয়ী', players:'রেজিস্টার্ড প্লেয়ার',
     totalT:'মোট টুর্নামেন্ট', prizePaid:'মোট প্রাইজ দেওয়া হয়েছে', entry:'এন্ট্রি ফি', prize:'প্রাইজ', perKill:'প্রতি কিল',
@@ -20,7 +20,7 @@ const T = {
     userOrEmail:'ইউজারনেম বা ইমেইল', forgot:'পাসওয়ার্ড ভুলে গেছেন?', code:'OTP কোড', verify:'Verify করুন', resend:'আবার কোড পাঠান',
     codeHint:'Gmail-এ কোড পাঠানো হয়েছে। Inbox-এ না পেলে Spam ফোল্ডার দেখুন।',
     balance:'ওয়ালেট ব্যালেন্স', deposit:'ডিপোজিট', withdraw:'উইথড্র', amount:'পরিমাণ (৳)', sender:'আপনার নম্বর', trxid:'TrxID',
-    method:'পেমেন্ট মেথড', yourNumber:'আপনার bKash/Nagad নম্বর', submit:'সাবমিট', history:'লেনদেনের হিস্ট্রি',
+    method:'পেমেন্ট মেথড', yourNumber:'আপনার পেমেন্ট নম্বর', submit:'সাবমিট', history:'লেনদেনের হিস্ট্রি',
     admin:'অ্যাডমিন প্যানেল', logout:'লগআউট', support:'সাপোর্ট', rules:'নিয়মকানুন', help:'হেল্প সেন্টার',
     comingSoon:'Android অ্যাপ (APK) ডাউনলোড করে ফোনে ইনস্টল করুন। ইনস্টলের সময় ফোন "অজানা অ্যাপ" বলে সতর্ক করতে পারে — Settings থেকে Allow করে Install চাপুন।',
     install:'অ্যাপ ডাউনলোড করুন (APK)', faq:'সাধারণ প্রশ্ন', rank:'র‍্যাংক', winnings:'Verified জয়', level:'লেভেল' },
@@ -28,7 +28,7 @@ const T = {
     download:'Download the App', join:'Join Tournament', leaderboard:'View Leaderboard', how:'How to Play',
     step1:'Install the app', step1d:'Tap the button below to download the APK and install it on your phone.',
     step2:'Create account', step2d:'Register with name, username, Gmail and mobile, then verify with the Gmail code.',
-    step3:'Add money', step3d:'Send money via bKash/Nagad, submit the TrxID, admin verifies and credits your wallet.',
+    step3:'Add money', step3d:'Send money via an available payment method, submit the TrxID, admin verifies and credits your wallet.',
     step4:'Play & win', step4d:'Join a tournament, get the room ID, play, and prizes go to your wallet.',
     modes:'Tournament Modes', featured:'Tournaments', winners:'Recent Winners', players:'Registered Players',
     totalT:'Total Tournaments', prizePaid:'Total Prize Paid', entry:'Entry Fee', prize:'Prize', perKill:'Per Kill',
@@ -38,7 +38,7 @@ const T = {
     userOrEmail:'Username or Email', forgot:'Forgot password?', code:'OTP Code', verify:'Verify', resend:'Resend code',
     codeHint:'Code sent to your Gmail. If not in Inbox, check the Spam folder.',
     balance:'Wallet Balance', deposit:'Deposit', withdraw:'Withdraw', amount:'Amount (৳)', sender:'Your number', trxid:'TrxID',
-    method:'Payment Method', yourNumber:'Your bKash/Nagad number', submit:'Submit', history:'Transaction History',
+    method:'Payment Method', yourNumber:'Your payment number', submit:'Submit', history:'Transaction History',
     admin:'Admin Panel', logout:'Log out', support:'Support', rules:'Rules', help:'Help Center',
     comingSoon:'Download the Android app (APK) and install it on your phone. Your phone may warn about an "unknown app" — allow it in Settings and tap Install.',
     install:'Download App (APK)', faq:'FAQ', rank:'Rank', winnings:'Verified Winnings', level:'Level' }
@@ -187,7 +187,7 @@ async function doResend() {
 async function doLogout() { try { await api('/api/logout', { method: 'POST' }); } catch {} token = ''; localStorage.removeItem('token'); me = null; page = 'home'; render(); }
 
 function walletPage() {
-  const methods = (state.paymentMethods || []).filter(m => !/rocket|রকেট/i.test(m.name || ''));
+  const methods = state.paymentMethods || [];
   return `<h2>${t('wallet')}</h2><div class="card"><div class="big">৳${me.user.balance}</div>${t('balance')}</div>
   <div class="grid"><div class="card"><h3>${t('deposit')}</h3>
     ${methods.map(m => `<p><b>${esc(m.name)}:</b> ${esc(m.number)} <span class="muted">${esc(m.instructions)}</span></p>`).join('') || '<p class="muted">—</p>'}
@@ -197,7 +197,7 @@ function walletPage() {
     <label>${t('trxid')}</label><input id="d_trxid">
     <button class="btn" onclick="doDeposit()">${t('submit')}</button></div>
   <div class="card"><h3>${t('withdraw')}</h3>
-    <label>${t('method')}</label><select id="w_method"><option>bKash</option><option>Nagad</option></select>
+    <label>${t('method')}</label><select id="w_method">${methods.map(m => `<option>${esc(m.name)}</option>`).join('')}</select>
     <label>${t('amount')}</label><input id="w_amount" type="number">
     <label>${t('yourNumber')}</label><input id="w_number">
     <button class="btn" onclick="doWithdraw()">${t('submit')}</button></div></div>
@@ -276,10 +276,19 @@ async function adminPage() {
     <input id="role_pid" placeholder="Player ID (NE-100002) or username">
     <button class="btn small" onclick="setRole('promote')">Make Admin</button>
     <button class="btn small danger" onclick="setRole('remove')">Remove Admin</button>
-    <h3>Payment Method (bKash/Nagad)</h3>
-    <input id="pm_name" placeholder="bKash"><input id="pm_number" placeholder="Number"><input id="pm_inst" placeholder="Instructions (Send Money)">
-    <button class="btn small" onclick="savePm()">Save</button>
-    <p>${a.paymentMethods.map(m => `<span class="badge">${esc(m.name)}: ${esc(m.number)}</span>`).join(' ')}</p>
+    <h3>Payment Methods (bKash / Nagad / Rocket)</h3>
+    <p class="muted">${L('যে মেথডে নম্বর দিয়ে চালু (Active) করবেন, শুধু সেটাই প্লেয়াররা দেখবে। নম্বর না দিলে বা বন্ধ/রিমুভ করলে প্লেয়ারদের কাছে দেখাবে না, পরে আবার যোগ করা যাবে।', 'Players only see methods that have a number and are Active. No number, inactive or removed = hidden from players; you can add it again anytime.')}</p>
+    ${['bKash','Nagad','Rocket'].map(slot => { const m = (a.paymentMethods || []).find(x => x.name === slot) || { number: '', instructions: '', active: 0 }; const key = slot.toLowerCase(); return `
+    <div class="pmSlot">
+      <div class="pmSlotHead"><b>${slot}</b>
+        <label class="pmToggle"><input type="checkbox" id="pm_active_${key}" ${m.active ? 'checked' : ''} onchange="savePm('${slot}')">
+        <span class="pmSlider"></span><span>${L('চালু', 'Active')}</span></label></div>
+      <input id="pm_number_${key}" placeholder="${slot} Number" value="${esc(m.number || '')}">
+      <input id="pm_inst_${key}" placeholder="Instructions (Send Money)" value="${esc(m.instructions || '')}">
+      <button class="btn small" onclick="savePm('${slot}')">${m.number ? L('আপডেট', 'Update') : L('সেভ', 'Save')}</button>
+      <button class="btn small danger" onclick="removePm('${slot}')">${L('রিমুভ', 'Remove')}</button>
+      <span class="badge">${m.active && m.number ? L('প্লেয়াররা দেখছে', 'Visible to players') : L('প্লেয়ারদের কাছে লুকানো', 'Hidden from players')}</span>
+    </div>`; }).join('')}
     <h3>Test Email</h3><button class="btn small" onclick="testEmail()">Send test email to me</button></div>` : ''}
   <div class="card"><h3>Announcement</h3><input id="ann_t" placeholder="Title"><textarea id="ann_b" rows="2"></textarea>
     <button class="btn small" onclick="postAnn()">Publish</button></div>
@@ -299,7 +308,12 @@ async function adminResults(tid, userIds) { try { await api('/api/admin/results'
 async function reviewDep(id, action) { try { await api('/api/admin/review-deposit', { method: 'POST', body: { id, action } }); refreshAdmin(); } catch (e) { toast(e.message); } }
 async function reviewWd(id, action) { try { await api('/api/admin/review-withdraw', { method: 'POST', body: { id, action } }); refreshAdmin(); } catch (e) { toast(e.message); } }
 async function setRole(action) { try { const r = await api('/api/admin/role', { method: 'POST', body: { playerId: $('#role_pid').value, action } }); toast(r.playerId + ' → ' + r.role); refreshAdmin(); } catch (e) { toast(e.message); } }
-async function savePm() { try { await api('/api/admin/payment-method', { method: 'POST', body: { name: $('#pm_name').value, number: $('#pm_number').value, instructions: $('#pm_inst').value } }); toast('✅'); refreshAdmin(); } catch (e) { toast(e.message); } }
+async function savePm(slot) { const key = slot.toLowerCase();
+  try { await api('/api/admin/payment-method', { method: 'POST', body: { slot, number: $('#pm_number_' + key).value, instructions: $('#pm_inst_' + key).value, active: $('#pm_active_' + key).checked } });
+    toastOk(slot + L(' সেভ হয়েছে', ' saved')); refreshAdmin(); } catch (e) { toastErr(e.message); refreshAdmin(); } }
+async function removePm(slot) {
+  try { await api('/api/admin/payment-method', { method: 'POST', body: { slot, action: 'remove' } });
+    toastOk(slot + L(' রিমুভ হয়েছে', ' removed')); refreshAdmin(); } catch (e) { toastErr(e.message); } }
 async function testEmail() { try { await api('/api/admin/test-email', { method: 'POST', body: {} }); toast('✅'); } catch (e) { toast(e.message); } }
 async function postAnn() { try { await api('/api/admin/announcement', { method: 'POST', body: { title: $('#ann_t').value, body: $('#ann_b').value } }); toast('✅'); refreshAdmin(); } catch (e) { toast(e.message); } }
 async function replyTicket(id) { try { await api('/api/admin/reply-ticket', { method: 'POST', body: { id, reply: $('#rep_' + id).value } }); refreshAdmin(); } catch (e) { toast(e.message); } }
@@ -449,10 +463,21 @@ async function saveProfile2() {
   try { await api('/api/profile', { method: 'POST', body: { name: $('#p_name').value, phone: $('#p_phone').value, ffUid: $('#p_ff').value } });
     toastOk(L('প্রোফাইল আপডেট হয়েছে', 'Profile updated')); await load(); } catch (e) { toastErr(e.message); }
 }
+const SITE_URL = 'https://ne-esports-bd.onrender.com/';
+async function nativeShare(title, text, url) {
+  // Inside Android app: native share sheet via bridge (WhatsApp/Messenger/Facebook/Telegram...)
+  if (window.AndroidShare && typeof AndroidShare.share === 'function') {
+    try { AndroidShare.share(text, url); return true; } catch {}
+  }
+  if (navigator.share) {
+    try { await navigator.share({ title, text, url }); return true; }
+    catch (e) { if (e && e.name === 'AbortError') return true; }
+  }
+  return false;
+}
 async function shareApp() {
-  const url = location.origin + '/';
-  if (navigator.share) { try { await navigator.share({ title: 'NE ESPORTS BD', text: L('NE ESPORTS BD-তে Free Fire টুর্নামেন্ট খেলো!', 'Play Free Fire tournaments on NE ESPORTS BD!'), url }); } catch {} }
-  else copyText(url, L('লিংক', 'Link'));
+  const text = L('NE ESPORTS BD-তে Free Fire টুর্নামেন্ট খেলো এবং জিতো!', 'Play Free Fire tournaments on NE ESPORTS BD and win!');
+  if (!(await nativeShare('NE ESPORTS BD', text, SITE_URL))) copyText(SITE_URL, L('লিংক', 'Link'));
 }
 function supportPage() {
   return `<div class="pageHead"><button class="backBtn" onclick="showPage('profile')">←</button><h2>${t('support')}</h2></div>
@@ -500,14 +525,14 @@ function statementsPage() {
 }
 /* --- Deposit / Withdraw / Gift --- */
 function depositPage() {
-  const methods = (state.paymentMethods || []).filter(m => !/rocket|রকেট/i.test(m.name || ''));
+  const methods = state.paymentMethods || [];
   if (depositStep === 1) return `<div class="pageHead"><button class="backBtn" onclick="showPage('wallet')">←</button><h2>${L('ডিপোজিট', 'Deposit')}</h2></div>
   <div class="card formCard"><label>${L('পরিমাণ', 'Amount')}</label><input id="d_amount" type="number" placeholder="Amount" value="${esc(depositAmount)}">
   <button class="btn bigBtn" onclick="depositNext()">${L('এগিয়ে যান', 'CONTINUE')}</button>
-  <p class="muted" style="text-align:center">${L('কিভাবে টাকা ডিপোজিট করবেন? bKash/Nagad-এ Send Money করে TrxID দিন, অ্যাডমিন যাচাই করে ওয়ালেটে যোগ করবেন।', 'How to deposit? Send Money via bKash/Nagad, submit TrxID, admin verifies and credits your wallet.')}</p></div>`;
+  <p class="muted" style="text-align:center">${methods.length ? L('কিভাবে টাকা ডিপোজিট করবেন? ' + methods.map(m => m.name).join('/') + '-এ Send Money করে TrxID দিন, অ্যাডমিন যাচাই করে ওয়ালেটে যোগ করবেন।', 'How to deposit? Send Money via ' + methods.map(m => m.name).join('/') + ', submit TrxID, admin verifies and credits your wallet.') : L('এখন কোনো পেমেন্ট মেথড চালু নেই, পরে আবার চেষ্টা করুন।', 'No payment method is available right now, please try later.')}</p></div>`;
   return `<div class="pageHead"><button class="backBtn" onclick="depositStep=1;render()">←</button><h2>${L('ডিপোজিট', 'Deposit')} · ৳${esc(depositAmount)}</h2></div>
   <div class="card formCard">
-    ${methods.map(m => `<p><b>${esc(m.name)}:</b> ${esc(m.number)} <button class="iconBtn" onclick="copyText('${esc(m.number)}','${esc(m.name)}')">⧉</button> <span class="muted">${esc(m.instructions)}</span></p>`).join('') || '<p class="muted">—</p>'}
+    ${methods.map(m => `<p><b>${esc(m.name)}:</b> ${esc(m.number)} <button class="iconBtn" onclick="copyText('${esc(m.number)}','${esc(m.name)}')">⧉</button> <span class="muted">${esc(m.instructions)}</span></p>`).join('') || `<p class="muted">${L('এখন কোনো পেমেন্ট মেথড চালু নেই।', 'No payment method is available right now.')}</p>`}
     <label>${t('method')}</label><select id="d_method">${methods.map(m => `<option>${esc(m.name)}</option>`).join('')}</select>
     <label>${t('sender')}</label><input id="d_sender">
     <label>${t('trxid')}</label><input id="d_trxid">
@@ -525,11 +550,13 @@ async function doDeposit2() {
 }
 function withdrawPage() {
   const u = me.user;
-  const chans = [['bKash', '#e2136e', 'b'], ['Nagad', '#f6921e', 'ন']];
+  const chanStyle = { bKash: ['#e2136e', 'b'], Nagad: ['#f6921e', 'ন'], Rocket: ['#7b1fa2', 'র'] };
+  const chans = (state.paymentMethods || []).map(m => [m.name, ...(chanStyle[m.name] || ['#2563eb', m.name.slice(0, 1)])]);
+  if (chans.length && !chans.some(c => c[0] === withdrawChannel)) withdrawChannel = chans[0][0];
   return `<div class="pageHead"><button class="backBtn" onclick="showPage('wallet')">←</button><h2>${L('উত্তোলন', 'Withdraw')}</h2></div>
   <div class="card formCard"><p class="muted" style="text-align:center">${L('পেমেন্ট চ্যানেল বেছে নিন', 'Choose your payment channel')}</p>
     <div class="chanRow">${chans.map(([name, color, glyph]) => `<button class="chanCard ${withdrawChannel === name ? 'on' : ''}" onclick="withdrawChannel='${name}';render()">
-      <span class="chanLogo" style="background:${color}">${glyph}</span><span>${name}</span>${withdrawChannel === name ? '<span class="chanCheck">✓</span>' : ''}</button>`).join('')}</div>
+      <span class="chanLogo" style="background:${color}">${glyph}</span><span>${name}</span>${withdrawChannel === name ? '<span class="chanCheck">✓</span>' : ''}</button>`).join('') || `<p class="muted">${L('এখন কোনো পেমেন্ট মেথড চালু নেই।', 'No payment method is available right now.')}</p>`}</div>
     <label>${L('আপনার ওয়ালেট নম্বর', 'Enter your Wallet Number:')}</label><input id="w_number" type="tel">
     <label>${L('পরিমাণ', 'Amount')}</label><input id="w_amount" type="number">
     <button class="btn bigBtn redBtn" onclick="doWithdraw2()">${L('উত্তোলন করুন', 'WITHDRAW')}</button>
@@ -589,9 +616,9 @@ function referPage() {
     <p><b>3. ${L('কমিশন উপার্জন করুন', 'Earn commission')}</b><br><span class="muted">${L('বন্ধুর প্রতিটি ম্যাচের এন্ট্রি ফির ১% আপনার ওয়ালেটে যাবে', '1% of every match entry fee goes to your wallet')}</span></p></div>`;
 }
 async function shareReferral() {
-  const text = L('NE ESPORTS BD-তে আমার রেফারেল কোড ', 'Join NE ESPORTS BD with my referral code ') + (me.user.referralCode || '') + ' — ' + location.origin + '/';
-  if (navigator.share) { try { await navigator.share({ title: 'NE ESPORTS BD', text }); } catch {} }
-  else copyText(text, L('রেফারেল লিংক', 'Referral link'));
+  const code = me.user.referralCode || '';
+  const text = L('NE ESPORTS BD-তে Free Fire টুর্নামেন্ট খেলো! আমার রেফারেল কোড: ', 'Play Free Fire tournaments on NE ESPORTS BD! My referral code: ') + code;
+  if (!(await nativeShare('NE ESPORTS BD', text, SITE_URL))) copyText(text + ' ' + SITE_URL, L('রেফারেল লিংক', 'Referral link'));
 }
 /* --- Leaderboard --- */
 function rankingPage() {
@@ -749,7 +776,7 @@ function homePage() {
   </div>
   ${state.announcements.map(a => `<div class="card"><h3>📢 ${esc(a.title)}</h3><p>${esc(a.body)}</p></div>`).join('')}
   <h2>${t('how')}</h2><div class="steps">
-    ${[1,2,3,4].map(i => `<div class="card"><div class="stepNum">${i}</div><h3>${t('step' + i)}</h3><p class="muted">${t('step' + i + 'd')}</p></div>`).join('')}
+    ${[2,3,4].map((i, n) => `<div class="card"><div class="stepNum">${n + 1}</div><h3>${t('step' + i)}</h3><p class="muted">${t('step' + i + 'd')}</p></div>`).join('')}
   </div>
   <h2>${t('modes')}</h2><div class="modeGrid">${state.modes.slice(0,10).map(m => `<button class="modeCard" onclick="openMode('${m.replace(/'/g, "\\'")}')">${modeArt(m)}<div class="modeName">${esc(m.toUpperCase())}</div><div class="modeCount">${(state.modeCounts && state.modeCounts[m]) || 0} ${lang==='bn'?'টা ম্যাচ আছে':'matches available'}</div></button>`).join('')}</div>
   <p style="text-align:center"><button class="btn ghost" onclick="showPage('modes')">${lang==='bn'?'সব মোড দেখুন':'View All Modes'}</button></p>
