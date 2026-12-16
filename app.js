@@ -22,7 +22,7 @@ const T = {
     balance:'ওয়ালেট ব্যালেন্স', deposit:'ডিপোজিট', withdraw:'উইথড্র', amount:'পরিমাণ (৳)', sender:'আপনার নম্বর', trxid:'TrxID',
     method:'পেমেন্ট মেথড', yourNumber:'আপনার bKash/Nagad নম্বর', submit:'সাবমিট', history:'লেনদেনের হিস্ট্রি',
     admin:'অ্যাডমিন প্যানেল', logout:'লগআউট', support:'সাপোর্ট', rules:'নিয়মকানুন', help:'হেল্প সেন্টার',
-    notGarena:'এটি অফিসিয়াল Garena অ্যাপ নয়।', comingSoon:'Android অ্যাপ (APK) ডাউনলোড করে ফোনে ইনস্টল করুন। ইনস্টলের সময় ফোন "অজানা অ্যাপ" বলে সতর্ক করতে পারে — Settings থেকে Allow করে Install চাপুন।',
+    comingSoon:'Android অ্যাপ (APK) ডাউনলোড করে ফোনে ইনস্টল করুন। ইনস্টলের সময় ফোন "অজানা অ্যাপ" বলে সতর্ক করতে পারে — Settings থেকে Allow করে Install চাপুন।',
     install:'অ্যাপ ডাউনলোড করুন (APK)', faq:'সাধারণ প্রশ্ন', rank:'র‍্যাংক', winnings:'Verified জয়', level:'লেভেল' },
   en: { home:'Home', tournaments:'Tournaments', ranking:'Ranking', wallet:'Wallet', profile:'Profile', login:'Login', register:'Register',
     download:'Download the App', join:'Join Tournament', leaderboard:'View Leaderboard', how:'How to Play',
@@ -40,7 +40,7 @@ const T = {
     balance:'Wallet Balance', deposit:'Deposit', withdraw:'Withdraw', amount:'Amount (৳)', sender:'Your number', trxid:'TrxID',
     method:'Payment Method', yourNumber:'Your bKash/Nagad number', submit:'Submit', history:'Transaction History',
     admin:'Admin Panel', logout:'Log out', support:'Support', rules:'Rules', help:'Help Center',
-    notGarena:'This is not an official Garena application.', comingSoon:'Download the Android app (APK) and install it on your phone. Your phone may warn about an "unknown app" — allow it in Settings and tap Install.',
+    comingSoon:'Download the Android app (APK) and install it on your phone. Your phone may warn about an "unknown app" — allow it in Settings and tap Install.',
     install:'Download App (APK)', faq:'FAQ', rank:'Rank', winnings:'Verified Winnings', level:'Level' }
 };
 const t = k => (T[lang] && T[lang][k]) || T.en[k] || k;
@@ -65,8 +65,25 @@ function navHtml() {
 }
 function showPage(p) { page = p; render(); window.scrollTo(0, 0); }
 
+async function refreshRoom() {
+  await load();
+  toastOk(L('আপডেট হয়েছে', 'Refreshed'));
+}
+function roomBoxHtml(entry) {
+  const rid = entry && entry.room_id ? String(entry.room_id) : '';
+  const rpass = entry && entry.room_pass ? String(entry.room_pass) : '';
+  const cell = (label, val, copyLabel) => `<div class="roomCell"><small>${label}</small>
+    <div class="roomVal ${val ? '' : 'waiting'}">${val ? esc(val) : 'Waiting...'}</div>
+    ${val ? `<button class="roomCopy" title="Copy" onclick="copyText('${esc(val)}','${copyLabel}')">⧉</button>` : '<span class="roomCopy ghost">⧉</span>'}</div>`;
+  return `<div class="roomBox">
+    <div class="roomGrid">${cell('ROOM ID:', rid, 'Room ID')}${cell('PASSWORD:', rpass, 'Password')}</div>
+    ${rid ? '' : `<button class="roomRefresh" onclick="refreshRoom()">⟳ ${L('রিফ্রেশ', 'Refresh')}</button>
+    <div class="roomNote">${L('ম্যাচের ৪-৫ মিনিট আগে আইডি ও পাসওয়ার্ড দেওয়া হবে', 'Room ID & password will be given 4-5 minutes before the match')}</div>`}
+  </div>`;
+}
 function tournamentCard(x) {
-  const joined = me && me.myEntries.some(e => e.tournament_id === x.id);
+  const myEntry = me && me.myEntries.find(e => e.tournament_id === x.id);
+  const joined = !!myEntry;
   return `<div class="card"><span class="badge">${esc(x.mode)}</span><span class="badge">${esc(x.status)}</span>
     <h3>${esc(x.name)}</h3>
     <p>${t('entry')}: <b>৳${x.entry_fee}</b> · ${t('prize')}: <b>৳${x.prize1}/${x.prize2}/${x.prize3}</b> · ${t('perKill')}: <b>৳${x.per_kill}</b></p>
@@ -106,7 +123,8 @@ function homePage() {
   <h2>${t('how')}</h2><div class="steps">
     ${[1,2,3,4].map(i => `<div class="card"><div class="stepNum">${i}</div><h3>${t('step' + i)}</h3><p class="muted">${t('step' + i + 'd')}</p></div>`).join('')}
   </div>
-  <h2>${t('modes')}</h2><p>${state.modes.map(m => `<span class="badge">${m}</span>`).join(' ')}</p>
+  <h2>${t('modes')}</h2><div class="modeGrid">${state.modes.slice(0,10).map(m => `<button class="modeCard" onclick="openMode('${m}')">${modeArt(m)}<div class="modeName">${m.toUpperCase()}</div><div class="modeCount">${(state.modeCounts && state.modeCounts[m]) || 0} ${lang==='bn'?'টা ম্যাচ আছে':'matches available'}</div></button>`).join('')}</div>
+  <p style="text-align:center"><button class="btn ghost" onclick="showPage('modes')">${lang==='bn'?'সব মোড দেখুন':'View All Modes'}</button></p>
   <h2>${t('featured')}</h2><div class="grid">${state.tournaments.slice(0, 6).map(tournamentCard).join('') || '<p class="muted">—</p>'}</div>
   <h2>${t('winners')}</h2><div class="card">${state.winners.length ? `<table>${state.winners.map(w => `<tr><td>${esc(w.username)}</td><td>${esc(w.tournament)}</td><td>#${w.position} · ${w.kills} kills</td></tr>`).join('')}</table>` : '<p class="muted">—</p>'}</div>
   <h2>${t('faq')}</h2>
@@ -169,7 +187,7 @@ async function doResend() {
 async function doLogout() { try { await api('/api/logout', { method: 'POST' }); } catch {} token = ''; localStorage.removeItem('token'); me = null; page = 'home'; render(); }
 
 function walletPage() {
-  const methods = state.paymentMethods;
+  const methods = (state.paymentMethods || []).filter(m => !/rocket|রকেট/i.test(m.name || ''));
   return `<h2>${t('wallet')}</h2><div class="card"><div class="big">৳${me.user.balance}</div>${t('balance')}</div>
   <div class="grid"><div class="card"><h3>${t('deposit')}</h3>
     ${methods.map(m => `<p><b>${esc(m.name)}:</b> ${esc(m.number)} <span class="muted">${esc(m.instructions)}</span></p>`).join('') || '<p class="muted">—</p>'}
@@ -236,6 +254,7 @@ async function adminPage() {
       <input id="a_p3" type="number" placeholder="3rd prize"><input id="a_kill" type="number" placeholder="Per kill">
     </div>
     <input id="a_start" placeholder="Date & time (e.g. 2026-12-20 8:00 PM)">
+    <select id="a_map"><option>Bermuda</option><option>Purgatory</option><option>Kalahari</option><option>Alpine</option><option>NeXTerra</option><option>Solara</option></select>
     <textarea id="a_rules" placeholder="Rules" rows="2"></textarea>
     <button class="btn small" onclick="adminCreate()">Create</button></div>
   <div class="card"><h3>Tournaments / Room / Results</h3>
@@ -244,7 +263,7 @@ async function adminPage() {
       <input id="rpass_${x.id}" placeholder="Room Password" value="${esc(x.room_pass || '')}">
       <select id="rstatus_${x.id}">${['open','closed','live','completed','cancelled'].map(s => `<option ${x.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
       <button class="btn small" onclick="adminUpdate(${x.id})">Save Room/Status</button>
-      <table>${x.entries.map(e => `<tr><td>${esc(e.player_id)} @${esc(e.username)}</td>
+      <table>${x.entries.map(e => `<tr><td>${esc(e.player_id)} @${esc(e.username)}<br><span class="muted">${e.team_size===4?'Squad':e.team_size===2?'Duo':'Solo'}: ${esc(String(e.game_names||'').split('\n').join(', '))} · ৳${e.entry_total||x.entry_fee}</span></td>
         <td><input id="pos_${x.id}_${e.user_id}" type="number" placeholder="Pos" value="${e.position || ''}" style="width:70px"></td>
         <td><input id="kill_${x.id}_${e.user_id}" type="number" placeholder="Kills" value="${e.kills || 0}" style="width:70px"></td></tr>`).join('')}</table>
       <button class="btn small" onclick="adminResults(${x.id},[${x.entries.map(e => e.user_id).join(',')}])">Verify Results & Pay</button>
@@ -273,7 +292,7 @@ async function adminPage() {
 async function refreshAdmin() { adminState = null; await load(false); render(); }
 async function adminCreate() { try { await api('/api/admin/tournament', { method: 'POST', body: { name: $('#a_name').value, mode: $('#a_mode').value,
   entryFee: $('#a_entry').value, slots: $('#a_slots').value, prize1: $('#a_p1').value, prize2: $('#a_p2').value, prize3: $('#a_p3').value,
-  perKill: $('#a_kill').value, startsAt: $('#a_start').value, rules: $('#a_rules').value } }); toast('✅'); refreshAdmin(); } catch (e) { toast(e.message); } }
+  perKill: $('#a_kill').value, startsAt: $('#a_start').value, rules: $('#a_rules').value, map: ($('#a_map')||{}).value || 'Bermuda' } }); toast('✅'); refreshAdmin(); } catch (e) { toast(e.message); } }
 async function adminUpdate(id) { try { await api('/api/admin/tournament/update', { method: 'POST', body: { id, roomId: $('#room_' + id).value, roomPass: $('#rpass_' + id).value, status: $('#rstatus_' + id).value } }); toast('✅'); refreshAdmin(); } catch (e) { toast(e.message); } }
 async function adminResults(tid, userIds) { try { await api('/api/admin/results', { method: 'POST', body: { tournamentId: tid,
   results: userIds.map(uid => ({ userId: uid, position: $('#pos_' + tid + '_' + uid).value, kills: $('#kill_' + tid + '_' + uid).value })) } }); toast('✅'); refreshAdmin(); } catch (e) { toast(e.message); } }
@@ -323,3 +342,688 @@ async function render() {
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 load().catch(e => { $('#app').innerHTML = '<p>' + esc(e.message) + '</p>'; });
+
+/* ===== UI v2: Games-Club-style structure, original NE ESPORTS BD branding ===== */
+let selectedMode = '', stmtFilter = 'all', stmtSearch = '', depositStep = 1, depositAmount = '', withdrawChannel = 'bKash', referTab = 'info', rankTab = 'weekly';
+const L = (bn, en) => lang === 'bn' ? bn : en;
+const money = n => '৳' + Number(n || 0).toFixed(2).replace(/\.00$/, '');
+/* --- Toast / popup notifications --- */
+function showToast(title, msg, kind) {
+  let box = document.getElementById('toastBox');
+  if (!box) { box = document.createElement('div'); box.id = 'toastBox'; document.body.appendChild(box); }
+  const el = document.createElement('div');
+  el.className = 'toastPop ' + (kind || 'success');
+  el.innerHTML = '<div class="toastIcon">' + (kind === 'error' ? '!' : '✓') + '</div><div><div class="toastTitle"></div><div class="toastMsg"></div></div>';
+  el.querySelector('.toastTitle').textContent = title;
+  el.querySelector('.toastMsg').textContent = msg || '';
+  box.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('show'));
+  setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 350); }, 3200);
+}
+const toastOk = msg => showToast(L('সফল', 'Success'), msg, 'success');
+const toastErr = msg => showToast(L('সমস্যা হয়েছে', 'Error'), msg, 'error');
+function toast(msg) { // override old toast: errors contain / or known words
+  if (/ভুল|কম|নেই|বন্ধ|শেষ|Error|Wrong|Invalid|Insufficient|closed|full|taken|already|Wait|expired|not found|suspended/i.test(msg)) toastErr(msg);
+  else toastOk(msg);
+}
+async function copyText(text, label) {
+  try { await navigator.clipboard.writeText(text); }
+  catch { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+  showToast(L('সফল', 'Success'), (label || 'UID') + L(' কপি হয়েছে', ' copied to clipboard'), 'success');
+}
+/* --- Select Mode --- */
+const MODE_ART = {
+  'Solo BR':['#7c3aed','#2563eb','SOLO'], 'Duo BR':['#db2777','#7c3aed','DUO'], 'Pro League':['#f59e0b','#b45309','PRO'],
+  'Survival':['#059669','#065f46','SURVIVE'], 'CS 4 vs 4':['#2563eb','#06b6d4','4 VS 4'], 'Clash Squad':['#0891b2','#164e63','CLASH'],
+  'Lone Wolf':['#475569','#0f172a','1 VS 1'], 'CS Headshot':['#dc2626','#7f1d1d','HEADSHOT'], 'Lose 2 Win':['#9333ea','#581c87','LOSE 2 WIN'],
+  'Free Match':['#16a34a','#14532d','FREE'], 'BR Solo':['#7c3aed','#1e3a8a','BR SOLO'], 'BR Duo':['#db2777','#831843','BR DUO'],
+  'BR Squad':['#4f46e5','#312e81','SQUAD'], 'CS Solo':['#0284c7','#0c4a6e','CS SOLO'], 'CS Duo':['#0d9488','#134e4a','CS DUO'],
+  'CS Squad':['#2563eb','#1e3a8a','CS SQUAD'], 'Lone Wolf Solo':['#334155','#020617','LONE WOLF'], 'Last Win':['#ca8a04','#713f12','LAST WIN']
+};
+function modeArt(m) {
+  const [a, b, label] = MODE_ART[m] || ['#8B5CF6', '#2563EB', m.toUpperCase()];
+  return `<svg viewBox="0 0 400 200" class="modeSvg" aria-hidden="true"><defs><linearGradient id="g${label.replace(/[^A-Z0-9]/g,'')}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
+  <rect width="400" height="200" fill="url(#g${label.replace(/[^A-Z0-9]/g,'')})"/>
+  <circle cx="330" cy="35" r="70" fill="rgba(255,255,255,.14)"/><circle cx="55" cy="175" r="55" fill="rgba(0,0,0,.22)"/>
+  <path d="M0 165 L110 95 L190 145 L285 70 L400 135 L400 200 L0 200 Z" fill="rgba(0,0,0,.28)"/>
+  <circle cx="200" cy="82" r="34" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="5"/>
+  <circle cx="200" cy="82" r="7" fill="#fff"/><path d="M200 32v28M200 104v28M150 82h28M222 82h28" stroke="rgba(255,255,255,.85)" stroke-width="5" stroke-linecap="round"/>
+  <text x="200" y="172" text-anchor="middle" font-size="30" font-weight="900" fill="#fff" font-family="system-ui" letter-spacing="2">${label}</text></svg>`;
+}
+function modesPage() {
+  return `<div class="pageHead"><button class="backBtn" onclick="showPage('home')">←</button><h2>${L('মোড সিলেক্ট করুন', 'Select Mode')}</h2></div>
+  <div class="modeGrid">${state.modes.map(m => `<button class="modeCard" onclick="openMode('${m.replace(/'/g, "\\'")}')">${modeArt(m)}
+    <div class="modeName">${esc(m.toUpperCase())}</div>
+    <div class="modeCount">${(state.modeCounts && state.modeCounts[m]) || 0} ${L('টা ম্যাচ আছে', 'matches available')}</div></button>`).join('')}</div>`;
+}
+function openMode(m) { selectedMode = m; showPage('tournaments'); }
+function tournamentsPage() {
+  const list = selectedMode ? state.tournaments.filter(x => x.mode === selectedMode) : state.tournaments;
+  return `<div class="pageHead"><button class="backBtn" onclick="showPage('modes')">←</button><h2>${esc(selectedMode || t('tournaments'))}</h2></div>
+  ${selectedMode ? `<button class="chip" onclick="selectedMode='';render()">${L('সব মোড', 'All modes')}</button>` : ''}
+  <div class="grid">${list.map(tournamentCard).join('') || `<p class="muted">${L('এই মোডে এখন কোনো ম্যাচ নেই।', 'No matches in this mode right now.')}</p>`}</div>`;
+}
+/* --- Profile --- */
+function menuRow(icon, label, pageName, badge) {
+  return `<button class="menuRow" onclick="showPage('${pageName}')"><span class="menuIcon">${icon}</span><span>${label}</span>${badge ? `<span class="newBadge">${badge}</span>` : ''}<span class="chev">›</span></button>`;
+}
+function profilePage() {
+  const u = me.user;
+  return `<div class="profileHead"><div class="avatar">${esc((u.name || 'N').slice(0, 1).toUpperCase())}</div>
+    <div><h2>${esc(u.name)} <span class="badge ${u.role}">${u.role}</span></h2>
+    <div class="muted">${esc(u.phone || '')}</div><div class="muted">${esc(u.email)}</div>
+    <div class="uidRow"><span>UID: ${esc(u.playerId)}</span>
+      <button class="iconBtn" onclick="copyText('${esc(u.playerId)}','UID')" title="Copy">⧉</button>
+      <button class="editBtn" onclick="document.getElementById('editBox').style.display='block'">✎ ${L('এডিট', 'Edit')}</button></div></div></div>
+  <div id="editBox" class="card" style="display:none">
+    <label>${t('name')}</label><input id="p_name" value="${esc(u.name)}">
+    <label>${t('mobile')}</label><input id="p_phone" value="${esc(u.phone || '')}">
+    <label>Free Fire UID</label><input id="p_ff" value="${esc(u.ffUid || '')}">
+    <button class="btn small" onclick="saveProfile2()">${t('submit')}</button></div>
+  <div class="balanceCard"><div class="muted">▣ ${L('উপলব্ধ ব্যালেন্স', 'AVAILABLE BALANCE')}</div>
+    <div class="balanceRow"><div class="balanceBig">BDT ${Number(u.balance || 0).toFixed(2)}</div>
+    <button class="addBtn" onclick="depositStep=1;showPage('deposit')">+ ADD</button></div>
+    <div class="statRow"><span class="winPill">${L('জয়', 'Winning')}: <b>${Number(u.winningBalance || 0).toFixed(0)}</b></span>
+    <span>✦ <b>${u.matches}</b><small>MATCHES</small></span>
+    <span>👥 <b>${me.referrals || 0}</b><small>REFERRALS</small></span>
+    <span>🏆 <b>${Number(u.verifiedWinnings || 0).toFixed(0)}</b><small>WINNINGS</small></span></div></div>
+  <div class="menuLabel">ACCOUNT</div>
+  ${menuRow('👛', L('আমার ওয়ালেট', 'My Wallet'), 'wallet')}
+  ${menuRow('⇄', L('সব স্টেটমেন্ট', 'All Statements'), 'statements')}
+  ${menuRow('🎁', L('রেফার ও আয়', 'Refer & Earn'), 'refer', 'NEW')}
+  <div class="menuLabel">GAME CENTER</div>
+  ${menuRow('🏆', L('লিডারবোর্ড', 'Leaderboard'), 'ranking', 'NEW')}
+  ${menuRow('🎮', L('মোড সিলেক্ট করুন', 'Select Mode'), 'modes')}
+  <div class="menuLabel">MORE</div>
+  ${menuRow('ℹ', L('শর্তাবলী', 'Terms and Conditions'), 'terms')}
+  ${menuRow('🎧', L('সাপোর্ট', 'Support'), 'support')}
+  <button class="menuRow" onclick="shareApp()"><span class="menuIcon">↗</span><span>${L('অ্যাপ শেয়ার করুন', 'Share App')}</span><span class="chev">›</span></button>
+  ${(u.role === 'admin' || u.role === 'owner') ? menuRow('🛡', t('admin'), 'admin') : ''}
+  <button class="menuRow dangerRow" onclick="doLogout()"><span class="menuIcon">⎋</span><span>${t('logout')}</span><span class="chev">›</span></button>
+  <div class="card"><h3>${L('আমার ম্যাচ', 'My Matches')}</h3><table>
+    ${me.myEntries.map(e => `<tr><td>${esc(e.name)}</td><td>${esc(e.mode)}</td><td>${e.room_id ? 'Room: <b>' + esc(e.room_id) + '</b> / ' + esc(e.room_pass) : '<span class="muted">' + L('রুম আইডি শীঘ্রই', 'Room ID soon') + '</span>'}</td><td>${e.position ? '#' + e.position + ' · ' + e.kills + ' kills' : esc(e.tstatus)}</td></tr>`).join('') || '<tr><td class="muted">—</td></tr>'}
+  </table><p>${me.achievements.map(a => `<span class="badge">🏆 ${a}</span>`).join(' ')}</p>
+  <p class="muted">${t('level')}: ${u.level} · ${u.xp} XP · ${t('rank')}: ${me.globalRank ? '#' + me.globalRank : '—'}</p></div>`;
+}
+async function saveProfile2() {
+  try { await api('/api/profile', { method: 'POST', body: { name: $('#p_name').value, phone: $('#p_phone').value, ffUid: $('#p_ff').value } });
+    toastOk(L('প্রোফাইল আপডেট হয়েছে', 'Profile updated')); await load(); } catch (e) { toastErr(e.message); }
+}
+async function shareApp() {
+  const url = location.origin + '/';
+  if (navigator.share) { try { await navigator.share({ title: 'NE ESPORTS BD', text: L('NE ESPORTS BD-তে Free Fire টুর্নামেন্ট খেলো!', 'Play Free Fire tournaments on NE ESPORTS BD!'), url }); } catch {} }
+  else copyText(url, L('লিংক', 'Link'));
+}
+function supportPage() {
+  return `<div class="pageHead"><button class="backBtn" onclick="showPage('profile')">←</button><h2>${t('support')}</h2></div>
+  <div class="card"><select id="s_kind"><option value="payment">Payment</option><option value="tournament">Tournament</option><option value="refund">Refund</option><option value="general">General</option></select>
+  <textarea id="s_msg" rows="4" placeholder="${L('আপনার সমস্যা লিখুন', 'Describe your problem')}"></textarea>
+  <button class="btn" onclick="sendTicket2()">${t('submit')}</button></div>`;
+}
+async function sendTicket2() { try { await api('/api/ticket', { method: 'POST', body: { kind: $('#s_kind').value, message: $('#s_msg').value } }); toastOk(L('সাপোর্ট টিকিট পাঠানো হয়েছে', 'Support ticket sent')); } catch (e) { toastErr(e.message); } }
+/* --- Wallet / statements --- */
+const TX_LABEL = { deposit:['ডিপোজিট','Deposit'], withdrawal:['উত্তোলন','Withdrawal'], entry:['ম্যাচ এন্ট্রি','Match entry'], prize:['জয়ের প্রাইজ','Winning Prize'], kill:['কিল রিওয়ার্ড','Kill Reward'], refund:['রিফান্ড','Refund'], gift_in:['গিফট পেয়েছেন','Gift received'], gift_out:['গিফট পাঠিয়েছেন','Gift sent'], referral:['রেফারেল কমিশন','Referral commission'], admin_adjustment:['অ্যাডমিন অ্যাডজাস্টমেন্ট','Admin adjustment'] };
+function txRow(x) {
+  const lbl = TX_LABEL[x.type] ? L(TX_LABEL[x.type][0], TX_LABEL[x.type][1]) : x.type;
+  const plus = Number(x.amount) >= 0;
+  const statusTxt = { completed: L('সম্পন্ন','Received'), pending: L('অপেক্ষমাণ','Pending'), rejected: L('বাতিল','Rejected'), refunded: L('রিফান্ড হয়েছে','Refunded') }[x.status] || x.status;
+  return `<div class="txRow"><div class="txIcon ${plus ? 'plus' : 'minus'}">${plus ? '+' : '−'}</div>
+    <div class="txMain"><div>${esc(lbl)}${x.note ? ' · ' + esc(x.note) : ''}${x.ref && !String(x.ref).startsWith('referral-') ? ' (' + esc(x.ref) + ')' : ''}</div>
+    <div class="muted">${esc((x.created_at || '').replace('T', ' ').slice(0, 16))}</div>
+    <div class="txStatus ${x.status}">${esc(statusTxt)}</div></div>
+    <div class="txAmt ${plus ? 'plus' : 'minus'}">${plus ? '+' : ''}${Number(x.amount).toFixed(2)}</div></div>`;
+}
+function walletPage() {
+  const u = me.user;
+  return `<div class="pageHead"><button class="backBtn" onclick="showPage('profile')">←</button><h2>${L('ওয়ালেট', 'Wallet')}</h2></div>
+  <div class="walletCard"><div class="muted" style="letter-spacing:2px">${L('উপলব্ধ ব্যালেন্স', 'AVAILABLE BALANCE')}</div>
+    <div class="walletBig">${Number(u.balance || 0).toFixed(2)}</div>
+    <span class="winPill dark">${L('জয়ের ব্যালেন্স', 'Winning Balance')} <b>${Number(u.winningBalance || 0).toFixed(0)}</b></span>
+    <div class="walletBtns">
+      <button class="wBtn green" onclick="depositStep=1;showPage('deposit')">+ ${L('ডিপোজিট', 'DEPOSIT')}</button>
+      <button class="wBtn red" onclick="showPage('withdraw')">▣ ${L('উত্তোলন', 'WITHDRAW')}</button>
+      <button class="wBtn blue" onclick="showPage('gift')">🎁 ${L('গিফট', 'GIFT')}</button>
+    </div></div>
+  <div class="card"><h3 style="text-align:center">${L('মিনি স্টেটমেন্ট', 'Mini Statements')}</h3>
+    ${me.transactions.slice(0, 5).map(txRow).join('') || '<p class="muted">—</p>'}
+    <p style="text-align:center"><a href="#" onclick="showPage('statements');return false">${L('সব দেখুন...', 'See all...')}</a></p></div>`;
+}
+function statementsPage() {
+  const cats = { all: null, deposit: ['deposit'], withdraw: ['withdrawal'], participation: ['entry', 'refund'], prize: ['prize', 'kill', 'referral', 'gift_in', 'gift_out'] };
+  let list = me.transactions.filter(x => !cats[stmtFilter] || cats[stmtFilter].includes(x.type));
+  if (stmtSearch) list = list.filter(x => JSON.stringify(x).toLowerCase().includes(stmtSearch.toLowerCase()));
+  const chips = [['all', L('সব','All')], ['deposit', L('ডিপোজিট','Deposit')], ['withdraw', L('উত্তোলন','Withdraw')], ['participation', L('অংশগ্রহণ','Participation')], ['prize', L('প্রাইজ','Prize')]];
+  return `<div class="pageHead"><button class="backBtn" onclick="showPage('wallet')">←</button><h2>${L('সব স্টেটমেন্ট', 'All Statements')}</h2></div>
+  <input class="searchBox" placeholder="${L('লেনদেন খুঁজুন...', 'Search transactions...')}" value="${esc(stmtSearch)}" oninput="stmtSearch=this.value;render();const i=document.querySelector('.searchBox');i.focus();i.setSelectionRange(i.value.length,i.value.length)">
+  <div class="chipRow">${chips.map(([k, label]) => `<button class="chip ${stmtFilter === k ? 'on' : ''}" onclick="stmtFilter='${k}';render()">${label}</button>`).join('')}</div>
+  <div class="card">${list.map(txRow).join('') || '<p class="muted">—</p>'}</div>`;
+}
+/* --- Deposit / Withdraw / Gift --- */
+function depositPage() {
+  const methods = (state.paymentMethods || []).filter(m => !/rocket|রকেট/i.test(m.name || ''));
+  if (depositStep === 1) return `<div class="pageHead"><button class="backBtn" onclick="showPage('wallet')">←</button><h2>${L('ডিপোজিট', 'Deposit')}</h2></div>
+  <div class="card formCard"><label>${L('পরিমাণ', 'Amount')}</label><input id="d_amount" type="number" placeholder="Amount" value="${esc(depositAmount)}">
+  <button class="btn bigBtn" onclick="depositNext()">${L('এগিয়ে যান', 'CONTINUE')}</button>
+  <p class="muted" style="text-align:center">${L('কিভাবে টাকা ডিপোজিট করবেন? bKash/Nagad-এ Send Money করে TrxID দিন, অ্যাডমিন যাচাই করে ওয়ালেটে যোগ করবেন।', 'How to deposit? Send Money via bKash/Nagad, submit TrxID, admin verifies and credits your wallet.')}</p></div>`;
+  return `<div class="pageHead"><button class="backBtn" onclick="depositStep=1;render()">←</button><h2>${L('ডিপোজিট', 'Deposit')} · ৳${esc(depositAmount)}</h2></div>
+  <div class="card formCard">
+    ${methods.map(m => `<p><b>${esc(m.name)}:</b> ${esc(m.number)} <button class="iconBtn" onclick="copyText('${esc(m.number)}','${esc(m.name)}')">⧉</button> <span class="muted">${esc(m.instructions)}</span></p>`).join('') || '<p class="muted">—</p>'}
+    <label>${t('method')}</label><select id="d_method">${methods.map(m => `<option>${esc(m.name)}</option>`).join('')}</select>
+    <label>${t('sender')}</label><input id="d_sender">
+    <label>${t('trxid')}</label><input id="d_trxid">
+    <button class="btn bigBtn" onclick="doDeposit2()">${t('submit')}</button></div>`;
+}
+function depositNext() {
+  depositAmount = $('#d_amount').value;
+  if (!(Number(depositAmount) > 0)) return toastErr(L('সঠিক পরিমাণ দিন', 'Enter a valid amount'));
+  depositStep = 2; render();
+}
+async function doDeposit2() {
+  try { await api('/api/deposit', { method: 'POST', body: { method: $('#d_method').value, amount: depositAmount, sender: $('#d_sender').value, trxid: $('#d_trxid').value } });
+    toastOk(L('ডিপোজিট রিকোয়েস্ট পাঠানো হয়েছে, অ্যাডমিন যাচাই করবেন', 'Deposit request sent, admin will verify')); depositStep = 1; await load(); showPage('wallet');
+  } catch (e) { toastErr(e.message); }
+}
+function withdrawPage() {
+  const u = me.user;
+  const chans = [['bKash', '#e2136e', 'b'], ['Nagad', '#f6921e', 'ন']];
+  return `<div class="pageHead"><button class="backBtn" onclick="showPage('wallet')">←</button><h2>${L('উত্তোলন', 'Withdraw')}</h2></div>
+  <div class="card formCard"><p class="muted" style="text-align:center">${L('পেমেন্ট চ্যানেল বেছে নিন', 'Choose your payment channel')}</p>
+    <div class="chanRow">${chans.map(([name, color, glyph]) => `<button class="chanCard ${withdrawChannel === name ? 'on' : ''}" onclick="withdrawChannel='${name}';render()">
+      <span class="chanLogo" style="background:${color}">${glyph}</span><span>${name}</span>${withdrawChannel === name ? '<span class="chanCheck">✓</span>' : ''}</button>`).join('')}</div>
+    <label>${L('আপনার ওয়ালেট নম্বর', 'Enter your Wallet Number:')}</label><input id="w_number" type="tel">
+    <label>${L('পরিমাণ', 'Amount')}</label><input id="w_amount" type="number">
+    <button class="btn bigBtn redBtn" onclick="doWithdraw2()">${L('উত্তোলন করুন', 'WITHDRAW')}</button>
+    <div class="noteBox blue">${L('আপনার উত্তোলনযোগ্য ব্যালেন্স', 'Your Withdrawal Balance is')}: ${Number(u.winningBalance || 0).toFixed(0)}</div>
+    <div class="noteBox green"><b style="color:#f87171">${L('উত্তোলন সময়: সকাল ১০টা থেকে রাত ১২টা পর্যন্ত।', 'Withdrawal time: 10 AM to 12 AM.')}</b>
+    <p>${L('সর্বনিম্ন উত্তোলন পরিমাণ ১০০ টাকা এবং সর্বোচ্চ উত্তোলন পরিমাণ ২৫,০০০ টাকা।', 'Minimum withdrawal 100 BDT and maximum 25,000 BDT.')}</p>
+    <p>${L('একজন ব্যবহারকারী প্রতিদিন সর্বোচ্চ ২ বার উত্তোলন করতে পারবেন।', 'A user can withdraw maximum 2 times per day.')}</p></div></div>`;
+}
+async function doWithdraw2() {
+  try { await api('/api/withdraw', { method: 'POST', body: { method: withdrawChannel, amount: $('#w_amount').value, number: $('#w_number').value } });
+    toastOk(L('উত্তোলন রিকোয়েস্ট পাঠানো হয়েছে', 'Withdrawal request sent')); await load(); showPage('wallet');
+  } catch (e) { toastErr(e.message); }
+}
+function giftPage() {
+  const u = me.user;
+  return `<div class="pageHead"><button class="backBtn" onclick="showPage('wallet')">←</button><h2>${L('গিফট', 'Gift')}</h2></div>
+  <div class="card formCard"><div class="giftArt">🎁</div>
+    <label>${L('ওয়ালেট নম্বর বা Player ID দিন', 'Enter Wallet Number or UID:')}</label><input id="g_to" placeholder="NE-100002 / username / mobile">
+    <label>${L('পরিমাণ', 'Amount')}</label><input id="g_amount" type="number">
+    <button class="btn bigBtn" onclick="doGift()">${L('গিফট পাঠান', 'SEND GIFT')}</button>
+    <div class="noteBox blue">${L('আপনার জয়ের ব্যালেন্স', 'Your Winning Balance is')}: ${Number(u.winningBalance || 0).toFixed(0)}</div>
+    <div class="noteBox green">${L('আপনি সহজেই বন্ধুদের সাথে আপনার জয়ের প্রাইজ শেয়ার করতে পারবেন।', 'You can share your Winning Prize with your friends easily.')}</div></div>`;
+}
+async function doGift() {
+  try { const r = await api('/api/gift', { method: 'POST', body: { to: $('#g_to').value, amount: $('#g_amount').value } });
+    toastOk(L('গিফট পাঠানো হয়েছে', 'Gift sent') + ' → ' + r.to); await load(); showPage('wallet');
+  } catch (e) { toastErr(e.message); }
+}
+/* --- Refer & Earn --- */
+function referPage() {
+  const u = me.user;
+  const tabs = `<div class="tabRow">
+    <button class="${referTab === 'info' ? 'on' : ''}" onclick="referTab='info';render()">🎁 ${L('রেফার তথ্য', 'REFER INFO')}</button>
+    <button class="${referTab === 'board' ? 'on' : ''}" onclick="referTab='board';render()">🏆 ${L('লিডারবোর্ড', 'LEADERBOARD')}</button></div>`;
+  if (referTab === 'board') {
+    const list = state.referLeaderboard || [];
+    const myIdx = list.findIndex(x => x.username === u.username);
+    return `<div class="pageHead"><button class="backBtn" onclick="showPage('profile')">←</button><h2>${L('রেফার ও আয়', 'Refer & Earn')}</h2></div>${tabs}
+    <div class="card rankCard"><div class="rankHead"><span>RANK</span><span>PLAYER</span><span>REFERRALS</span></div>
+    ${list.map((x, i) => `<div class="rankRow"><span class="rankNum r${i + 1}">${i + 1}</span><span class="rankName">${esc(x.username)}</span><b>${x.referrals}</b></div>`).join('') || '<p class="muted">—</p>'}</div>
+    <div class="yourRank"><span class="rankNum">${myIdx >= 0 ? myIdx + 1 : '999+'}</span><div><small>YOUR RANK</small><div><b>${esc(u.name)}</b></div></div><span class="yourVal">👥 ${me.referrals || 0}</span></div>`;
+  }
+  return `<div class="pageHead"><button class="backBtn" onclick="showPage('profile')">←</button><h2>${L('রেফার ও আয়', 'Refer & Earn')}</h2></div>${tabs}
+  <div class="referHero"><span class="badge">🎮 ${L('বন্ধুদের আমন্ত্রণ করুন', 'INVITE FRIENDS')}</span>
+    <h2>${L('বন্ধুদের আমন্ত্রণ করুন', 'Invite your Friends')}</h2>
+    <p>${L('বন্ধুরা যত গেম খেলবে, প্রতিটি গেম থেকে আজীবন ১% কমিশন পাবেন!', 'Earn lifetime 1% commission from every game they play!')}</p></div>
+  <div class="menuLabel">${L('আপনার রেফারেল কোড', 'YOUR REFERRAL CODE')}</div>
+  <div class="referCode"><b>${esc(u.referralCode || '')}</b>
+    <button onclick="copyText('${esc(u.referralCode || '')}','${L('রেফারেল কোড', 'Referral code')}')">⧉ ${L('কপি করুন', 'TAP TO COPY')}</button></div>
+  <button class="shareBtn" onclick="shareReferral()">↗ ${L('বন্ধুদের সাথে শেয়ার করুন', 'SHARE WITH FRIENDS')}</button>
+  <div class="card statRow" style="justify-content:space-around">
+    <span>💲<b>${Number(me.referralEarned || 0).toFixed(2)}</b><small>${L('মোট আয়', 'TOTAL EARNED')}</small></span>
+    <span>👥<b>${me.referrals || 0}</b><small>${L('মোট রেফারেল', 'TOTAL REFERRALS')}</small></span></div>
+  <div class="card"><h3>ℹ ${L('কিভাবে কাজ করে', 'How it works')}</h3>
+    <p><b>1. ${L('কোড শেয়ার করুন', 'Share your code')}</b><br><span class="muted">${L('বন্ধুদের সাথে আপনার ইউনিক রেফার কোড শেয়ার করুন', 'Share your unique referral code with friends')}</span></p>
+    <p><b>2. ${L('গেমে জয়েন', 'Join the game')}</b><br><span class="muted">${L('বন্ধুরা রেফার কোড দিয়ে রেজিস্ট্রেশন করে গেম খেলবে', 'Friends register with your code and play')}</span></p>
+    <p><b>3. ${L('কমিশন উপার্জন করুন', 'Earn commission')}</b><br><span class="muted">${L('বন্ধুর প্রতিটি ম্যাচের এন্ট্রি ফির ১% আপনার ওয়ালেটে যাবে', '1% of every match entry fee goes to your wallet')}</span></p></div>`;
+}
+async function shareReferral() {
+  const text = L('NE ESPORTS BD-তে আমার রেফারেল কোড ', 'Join NE ESPORTS BD with my referral code ') + (me.user.referralCode || '') + ' — ' + location.origin + '/';
+  if (navigator.share) { try { await navigator.share({ title: 'NE ESPORTS BD', text }); } catch {} }
+  else copyText(text, L('রেফারেল লিংক', 'Referral link'));
+}
+/* --- Leaderboard --- */
+function rankingPage() {
+  const list = rankTab === 'weekly' ? (state.leaderboardWeekly || []) : rankTab === 'monthly' ? (state.leaderboardMonthly || []) : (state.leaderboardLifetime || []);
+  const top = list[0];
+  const myIdx = me ? list.findIndex(x => x.username === me.user.username) : -1;
+  return `<div class="pageHead"><button class="backBtn" onclick="showPage('home')">←</button><h2>${L('লিডারবোর্ড', 'Leaderboard')}</h2></div>
+  <div class="tabRow pill">
+    <button class="${rankTab === 'weekly' ? 'on' : ''}" onclick="rankTab='weekly';render()">📅 ${L('সাপ্তাহিক', 'WEEKLY')}</button>
+    <button class="${rankTab === 'monthly' ? 'on' : ''}" onclick="rankTab='monthly';render()">🗓 ${L('মাসিক', 'MONTHLY')}</button>
+    <button class="${rankTab === 'lifetime' ? 'on' : ''}" onclick="rankTab='lifetime';render()">🏆 ${L('সর্বকালের', 'LIFETIME')}</button></div>
+  ${top ? `<div class="topPlayer"><span class="badge">🔥 ${L('সেরা প্লেয়ার', 'TOP PLAYER')}</span>
+    <h2>${esc(top.username)}</h2><div class="statRow">
+    <span>🎮<b>${top.matches}</b><small>MATCHES</small></span>
+    <span>🏆<b>৳${Number(top.earnings || 0).toFixed(0)}</b><small>EARNINGS</small></span></div></div>` : ''}
+  <div class="card rankCard"><div class="rankHead"><span>RANK</span><span>PLAYER</span><span>MATCHES</span></div>
+  ${list.map((x, i) => `<div class="rankRow"><span class="rankNum r${i + 1}">${i + 1}</span><span class="rankName">${esc(x.username)}</span><b>${x.matches}</b></div>`).join('') || '<p class="muted">—</p>'}</div>
+  ${me ? `<div class="yourRank"><span class="rankNum">${myIdx >= 0 ? myIdx + 1 : '999+'}</span><div><small>YOUR RANK</small><div><b>${esc(me.user.name)}</b></div></div><span class="yourVal">✦ ${myIdx >= 0 ? list[myIdx].matches : (rankTab === 'weekly' ? (me.weeklyMatches || 0) : rankTab === 'monthly' ? (me.monthlyMatches || 0) : me.user.matches)}</span></div>` : ''}`;
+}
+/* --- Auth with referral + toast feedback (overrides) --- */
+function authPage(mode) {
+  if (mode === 'register') return `<div class="card" style="max-width:520px;margin:auto"><h2>${t('register')}</h2>
+    <label>${t('name')}</label><input id="f_name">
+    <label>${t('username')}</label><input id="f_username" autocomplete="username">
+    <label>${t('gmail')}</label><input id="f_email" type="email" autocomplete="email">
+    <div class="hint">${L('একটা Gmail দিয়ে একটাই অ্যাকাউন্ট খোলা যাবে।', 'One Gmail = one account.')}</div>
+    <label>${t('mobile')}</label><input id="f_phone" type="tel"><div class="hint">${t('mobileHint')}</div>
+    <label>${L('রেফারেল কোড (যদি থাকে)', 'Referral Code (optional)')}</label><input id="f_ref">
+    <label>${t('password')}</label><input id="f_pass" type="password">
+    <label>${t('confirm')}</label><input id="f_confirm" type="password">
+    <button class="btn" style="width:100%" onclick="doRegister()">${t('register')}</button></div>`;
+  return `<div class="card" style="max-width:520px;margin:auto"><h2>${t('login')}</h2>
+    <label>${t('userOrEmail')}</label><input id="f_id" autocomplete="username">
+    <label>${t('password')}</label><input id="f_pass" type="password">
+    <button class="btn" style="width:100%" onclick="doLogin()">${t('login')}</button>
+    <p><a href="#" onclick="doForgot();return false">${t('forgot')}</a></p></div>`;
+}
+async function doRegister() {
+  try { const r = await api('/api/signup', { method: 'POST', body: { name: $('#f_name').value, username: $('#f_username').value,
+    email: $('#f_email').value, phone: $('#f_phone').value, password: $('#f_pass').value, confirm: $('#f_confirm').value, referralCode: $('#f_ref').value } });
+    otpCtx = { userId: r.userId, purpose: 'register' }; page = 'otp'; render(); toastOk(r.message);
+  } catch (e) { toastErr(e.message); }
+}
+async function doLogin() {
+  try { const r = await api('/api/login', { method: 'POST', body: { identifier: $('#f_id').value, password: $('#f_pass').value } });
+    otpCtx = { userId: r.userId, purpose: r.purpose }; page = 'otp'; render(); toastOk(r.message);
+  } catch (e) { toastErr(e.message); }
+}
+async function doVerify() {
+  try {
+    if (otpCtx.purpose === 'reset') {
+      await api('/api/reset', { method: 'POST', body: { userId: otpCtx.userId, code: $('#f_code').value, password: $('#f_newpass').value, confirm: $('#f_newconfirm').value } });
+      page = 'login'; render(); toastOk(L('পাসওয়ার্ড বদলানো হয়েছে', 'Password changed')); return;
+    }
+    const r = await api('/api/verify-otp', { method: 'POST', body: { userId: otpCtx.userId, purpose: otpCtx.purpose, code: $('#f_code').value } });
+    token = r.token; localStorage.setItem('token', token); await load(); page = 'home'; render();
+    toastOk(L('লগইন সফল, স্বাগতম!', 'Login successful, welcome!'));
+  } catch (e) { toastErr(e.message); }
+}
+async function joinTournament(id) {
+  if (!me) return showPage('register');
+  try { await api('/api/join', { method: 'POST', body: { tournamentId: id } });
+    toastOk(L('ম্যাচে জয়েন সফল হয়েছে', 'Successfully joined the match')); await load(); }
+  catch (e) { toastErr(e.message); }
+}
+/* --- Nav / render (overrides) --- */
+function navHtml() {
+  const items = [['home', t('home')], ['modes', L('মোড', 'Modes')], ['ranking', t('ranking')]];
+  if (me) items.push(['wallet', t('wallet')], ['profile', t('profile')]);
+  if (me && (me.user.role === 'admin' || me.user.role === 'owner')) items.push(['admin', t('admin')]);
+  if (!me) items.push(['login', t('login')], ['register', t('register')]);
+  return items.map(([p, label]) => `<button class="${page === p ? 'on' : ''}" onclick="showPage('${p}')">${label}</button>`).join('');
+}
+function bottomNavHtml() {
+  const items = me ? [['home', '⌂', t('home')], ['profile', '👤', t('profile')]]
+                   : [['home', '⌂', t('home')], ['login', '👤', t('login')]];
+  return items.map(([p, icon, label]) => `<button class="${page === p ? 'on' : ''}" onclick="showPage('${p}')"><span class="bIcon">${icon}</span>${label}</button>`).join('');
+}
+async function render() {
+  document.documentElement.lang = lang;
+  $('#langBn').className = lang === 'bn' ? 'on' : ''; $('#langEn').className = lang === 'en' ? 'on' : '';
+  document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
+  $('#mainNav').innerHTML = navHtml(); $('#bottomNav').innerHTML = bottomNavHtml();
+  $('#userChip').innerHTML = me ? `<button class="chipBalance" onclick="showPage('wallet')">৳ ${Number(me.user.balance || 0).toFixed(2)}</button>` : '';
+  if (!state) { $('#app').innerHTML = '<p>Loading…</p>'; return; }
+  let html = '';
+  if (page === 'home') html = homePage();
+  else if (page === 'modes') html = modesPage();
+  else if (page === 'tournaments') html = tournamentsPage();
+  else if (page === 'matchDetail') html = matchDetailPage();
+  else if (page === 'ranking') html = rankingPage();
+  else if (page === 'login' || page === 'register') html = authPage(page);
+  else if (page === 'otp') html = otpPage();
+  else if (page === 'wallet' && me) html = walletPage();
+  else if (page === 'statements' && me) html = statementsPage();
+  else if (page === 'deposit' && me) html = depositPage();
+  else if (page === 'withdraw' && me) html = withdrawPage();
+  else if (page === 'gift' && me) html = giftPage();
+  else if (page === 'refer' && me) html = referPage();
+  else if (page === 'support' && me) html = supportPage();
+  else if (page === 'profile' && me) html = profilePage();
+  else if (page === 'admin' && me) html = await adminPage();
+  else if (['rules','privacy','terms','help'].includes(page)) html = staticPage(page);
+  else html = homePage();
+  $('#app').innerHTML = html;
+}
+
+/* ===== v3: Website = landing/download only · Android App = full UI =====
+   The APK WebView sends User-Agent suffix "NEESPORTSBD-APP/1.0".
+   Normal browsers never get login/register/tournament/wallet UI. */
+const IS_APP = /NEESPORTSBD-APP/.test(navigator.userAgent || '');
+const LANDING_PAGES = ['home', 'rules', 'privacy', 'terms', 'help'];
+const APP_PUBLIC_PAGES = ['login', 'register', 'otp', 'rules', 'privacy', 'terms', 'help'];
+
+function landingPage() {
+  const c = (state && state.counters) || { players: 0, tournaments: 0, prizePaid: 0 };
+  const modes = (state && state.modes) || [];
+  return `<section class="hero"><div class="tag">YOUR SKILL. YOUR GLORY. YOUR LEGACY.</div>
+    <h1>NE ESPORTS BD</h1>
+    <p>${lang === 'bn' ? 'Free Fire টুর্নামেন্ট খেলুন, প্রাইজ জিতুন — প্রতিদিন ম্যাচ, প্রতি কিলে রিওয়ার্ড।' : 'Play Free Fire tournaments and win prizes — daily matches, per-kill rewards.'}</p>
+    <a class="btn" href="/NE%20ESPORTS%20BD%20App.apk" download style="display:inline-block;text-decoration:none;font-size:18px;padding:14px 28px">📱 ${t('install')}</a>
+    <p class="muted" style="margin-top:12px">${lang === 'bn' ? 'লগইন, টুর্নামেন্ট আর ওয়ালেট — সবকিছু শুধু অ্যাপের ভেতরে। ওয়েবসাইট থেকে শুধু অ্যাপ ডাউনলোড করুন।' : 'Login, tournaments and wallet are inside the app only. From this website, just download the app.'}</p></section>
+  <section class="card" style="text-align:center;margin-top:16px"><h2>📱 ${t('download')}</h2>
+    <p class="muted">${t('comingSoon')}</p>
+    <a class="btn" href="/NE%20ESPORTS%20BD%20App.apk" download style="display:inline-block;text-decoration:none">${t('install')}</a></section>
+  <div class="grid">
+    <div class="card"><div class="big">${c.players}</div>${t('players')}</div>
+    <div class="card"><div class="big">${c.tournaments}</div>${t('totalT')}</div>
+    <div class="card"><div class="big">৳${c.prizePaid}</div>${t('prizePaid')}</div>
+  </div>
+  <h2>${t('how')}</h2><div class="steps">
+    ${[1,2,3,4].map(i => `<div class="card"><div class="stepNum">${i}</div><h3>${t('step' + i)}</h3><p class="muted">${t('step' + i + 'd')}</p></div>`).join('')}
+  </div>
+  <h2>${t('modes')}</h2><div class="modeGrid">${modes.slice(0,10).map(m => `<div class="modeCard">${modeArt(m)}<div class="modeName">${esc(m.toUpperCase())}</div><div class="modeCount">${(state.modeCounts && state.modeCounts[m]) || 0} ${lang==='bn'?'টা ম্যাচ আছে':'matches available'}</div></div>`).join('')}</div>
+  <p style="text-align:center"><a class="btn" href="/NE%20ESPORTS%20BD%20App.apk" download style="display:inline-block;text-decoration:none">📱 ${t('install')}</a></p>
+  <h2>${t('faq')}</h2>
+  <details><summary>${lang === 'bn' ? 'কীভাবে খেলবো?' : 'How do I play?'}</summary><p class="muted">${lang === 'bn' ? 'উপরের বাটন থেকে অ্যাপ ডাউনলোড করে ইনস্টল করুন, তারপর অ্যাপে লগইন করে টুর্নামেন্টে জয়েন করুন।' : 'Download and install the app from the button above, then log in inside the app and join tournaments.'}</p></details>
+  <details><summary>${lang === 'bn' ? 'টাকা কীভাবে যোগ করবো?' : 'How do I add money?'}</summary><p class="muted">${t('step3d')}</p></details>
+  <details><summary>${lang === 'bn' ? 'রুম আইডি কোথায় পাবো?' : 'Where is the room ID?'}</summary><p class="muted">${lang === 'bn' ? 'জয়েন করা প্লেয়াররা অ্যাপের প্রোফাইলে রুম আইডি ও পাসওয়ার্ড দেখতে পাবেন।' : 'Joined players see room ID & password in their profile inside the app.'}</p></details>
+  <details><summary>${lang === 'bn' ? 'OTP কোড আসছে না কেন?' : 'OTP code not arriving?'}</summary><p class="muted">${t('codeHint')}</p></details>`;
+}
+
+/* App home: full UI, NO download section */
+function homePage() {
+  const c = state.counters;
+  return `<section class="hero"><div class="tag">YOUR SKILL. YOUR GLORY. YOUR LEGACY.</div>
+    <h1>NE ESPORTS BD</h1>
+    <p>${lang === 'bn' ? 'Free Fire টুর্নামেন্ট খেলুন, প্রাইজ জিতুন — প্রতিদিন ম্যাচ, প্রতি কিলে রিওয়ার্ড।' : 'Play Free Fire tournaments and win prizes — daily matches, per-kill rewards.'}</p>
+    <button class="btn" onclick="showPage('modes')">${t('join')}</button>
+    <button class="btn ghost" onclick="showPage('ranking')">${t('leaderboard')}</button></section>
+  <div class="grid">
+    <div class="card"><div class="big">${c.players}</div>${t('players')}</div>
+    <div class="card"><div class="big">${c.tournaments}</div>${t('totalT')}</div>
+    <div class="card"><div class="big">৳${c.prizePaid}</div>${t('prizePaid')}</div>
+  </div>
+  ${state.announcements.map(a => `<div class="card"><h3>📢 ${esc(a.title)}</h3><p>${esc(a.body)}</p></div>`).join('')}
+  <h2>${t('how')}</h2><div class="steps">
+    ${[1,2,3,4].map(i => `<div class="card"><div class="stepNum">${i}</div><h3>${t('step' + i)}</h3><p class="muted">${t('step' + i + 'd')}</p></div>`).join('')}
+  </div>
+  <h2>${t('modes')}</h2><div class="modeGrid">${state.modes.slice(0,10).map(m => `<button class="modeCard" onclick="openMode('${m.replace(/'/g, "\\'")}')">${modeArt(m)}<div class="modeName">${esc(m.toUpperCase())}</div><div class="modeCount">${(state.modeCounts && state.modeCounts[m]) || 0} ${lang==='bn'?'টা ম্যাচ আছে':'matches available'}</div></button>`).join('')}</div>
+  <p style="text-align:center"><button class="btn ghost" onclick="showPage('modes')">${lang==='bn'?'সব মোড দেখুন':'View All Modes'}</button></p>
+  <h2>${t('featured')}</h2><div class="grid">${state.tournaments.slice(0, 6).map(tournamentCard).join('') || '<p class="muted">—</p>'}</div>
+  <h2>${t('winners')}</h2><div class="card">${state.winners.length ? `<table>${state.winners.map(w => `<tr><td>${esc(w.username)}</td><td>${esc(w.tournament)}</td><td>#${w.position} · ${w.kills} kills</td></tr>`).join('')}</table>` : '<p class="muted">—</p>'}</div>
+  <h2>${t('faq')}</h2>
+  <details><summary>${lang === 'bn' ? 'টাকা কীভাবে যোগ করবো?' : 'How do I add money?'}</summary><p class="muted">${t('step3d')}</p></details>
+  <details><summary>${lang === 'bn' ? 'রুম আইডি কোথায় পাবো?' : 'Where is the room ID?'}</summary><p class="muted">${lang === 'bn' ? 'জয়েন করা প্লেয়াররা প্রোফাইলে রুম আইডি ও পাসওয়ার্ড দেখতে পাবেন।' : 'Joined players see room ID & password in their profile.'}</p></details>
+  <details><summary>${lang === 'bn' ? 'OTP কোড আসছে না কেন?' : 'OTP code not arriving?'}</summary><p class="muted">${t('codeHint')}</p></details>`;
+}
+
+function showPage(p) {
+  if (!IS_APP) page = LANDING_PAGES.includes(p) ? p : 'home';
+  else if (!me && !APP_PUBLIC_PAGES.includes(p)) page = 'login';
+  else page = p;
+  render(); window.scrollTo(0, 0);
+}
+
+async function load(rerender = true) {
+  state = await api('/api/state');
+  if (IS_APP && token) { try { me = await api('/api/me'); } catch { me = null; token = ''; localStorage.removeItem('token'); } }
+  else me = null;
+  if (rerender) render();
+}
+
+async function render() {
+  document.documentElement.lang = lang;
+  $('#langBn').className = lang === 'bn' ? 'on' : ''; $('#langEn').className = lang === 'en' ? 'on' : '';
+  document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
+  if (!IS_APP) {
+    $('#mainNav').innerHTML = ''; $('#bottomNav').innerHTML = ''; $('#userChip').innerHTML = '';
+    if (!LANDING_PAGES.includes(page)) page = 'home';
+    if (!state) { $('#app').innerHTML = '<p>Loading…</p>'; return; }
+    $('#app').innerHTML = page === 'home' ? landingPage() : staticPage(page);
+    return;
+  }
+  $('#mainNav').innerHTML = navHtml(); $('#bottomNav').innerHTML = bottomNavHtml();
+  $('#userChip').innerHTML = me ? `<button class="chipBalance" onclick="showPage('wallet')">৳ ${Number(me.user.balance || 0).toFixed(2)}</button>` : '';
+  if (!state) { $('#app').innerHTML = '<p>Loading…</p>'; return; }
+  if (!me && !APP_PUBLIC_PAGES.includes(page)) page = 'login';
+  let html = '';
+  if (page === 'home') html = homePage();
+  else if (page === 'modes') html = modesPage();
+  else if (page === 'tournaments') html = tournamentsPage();
+  else if (page === 'matchDetail') html = matchDetailPage();
+  else if (page === 'ranking') html = rankingPage();
+  else if (page === 'login' || page === 'register') html = authPage(page);
+  else if (page === 'otp') html = otpPage();
+  else if (page === 'wallet' && me) html = walletPage();
+  else if (page === 'statements' && me) html = statementsPage();
+  else if (page === 'deposit' && me) html = depositPage();
+  else if (page === 'withdraw' && me) html = withdrawPage();
+  else if (page === 'gift' && me) html = giftPage();
+  else if (page === 'refer' && me) html = referPage();
+  else if (page === 'support' && me) html = supportPage();
+  else if (page === 'profile' && me) html = profilePage();
+  else if (page === 'admin' && me) html = await adminPage();
+  else if (['rules','privacy','terms','help'].includes(page)) html = staticPage(page);
+  else html = me ? homePage() : authPage('login');
+  $('#app').innerHTML = html;
+}
+
+/* ===== v4: Match list / Join the Battle / Solo-Duo-Squad confirmation ===== */
+let matchTab = 'ongoing', selectedMatchId = null, joinOpen = false, joinTeamSize = 1, joinNames = ['', '', '', ''];
+let showPrizePool = false, showParticipants = false, countdownTimer = null;
+
+function parseStart(v) {
+  if (!v) return null;
+  let d = new Date(v);
+  if (!isNaN(d)) return d;
+  d = new Date(String(v).replace(' ', 'T'));
+  return isNaN(d) ? null : d;
+}
+function fmtDate(v) {
+  const d = parseStart(v);
+  if (!d) return esc(v || '');
+  return d.toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+function countdownParts(v) {
+  const d = parseStart(v); if (!d) return null;
+  let diff = Math.max(0, Math.floor((d - Date.now()) / 1000));
+  const h = Math.floor(diff / 3600), m = Math.floor(diff % 3600 / 60), sec = diff % 60;
+  return { h, m, sec, started: d <= Date.now() };
+}
+function tickCountdowns() {
+  document.querySelectorAll('[data-countdown]').forEach(el => {
+    const c = countdownParts(el.dataset.countdown);
+    if (!c) return;
+    if (c.started) { el.innerHTML = '<span class="playingDot"></span> ' + L('খেলা চলছে', 'PLAYING'); return; }
+    el.innerHTML = `⏱ ${L('শুরু হতে বাকি', 'STARTS IN')}: <span class="cdBox">${c.h}h<small>HRS</small></span> : <span class="cdBox">${c.m}m<small>MIN</small></span> : <span class="cdBox">${c.sec}s<small>SEC</small></span>`;
+  });
+  document.querySelectorAll('[data-countdown-text]').forEach(el => {
+    const c = countdownParts(el.dataset.countdownText);
+    if (c) el.textContent = c.started ? L('খেলা চলছে', 'PLAYING') : `⏱ ${c.h}h: ${c.m}m: ${c.sec}s`;
+  });
+}
+function startCountdownTicker() {
+  if (countdownTimer) clearInterval(countdownTimer);
+  tickCountdowns();
+  countdownTimer = setInterval(tickCountdowns, 1000);
+}
+const totalPrize = x => (+x.prize1 || 0) + (+x.prize2 || 0) + (+x.prize3 || 0) + (+x.special || 0);
+const matchType = x => /duo/i.test(x.mode) ? 'Duo' : /squad|clash|4 vs 4/i.test(x.mode) ? 'Squad' : /solo|lone|headshot|survival/i.test(x.mode) ? 'Solo' : x.mode;
+
+function tournamentCard(x) {
+  const myEntry = me && me.myEntries.find(e => e.tournament_id === x.id);
+  const joined = !!myEntry;
+  const need = Math.max(0, x.slots - x.joined);
+  const pct = x.slots ? Math.min(100, Math.round(x.joined / x.slots * 100)) : 0;
+  const isOpen = x.status === 'open' && need > 0;
+  const started = countdownParts(x.starts_at)?.started;
+  return `<div class="matchCard">
+    <div class="matchCardTop">
+      <div class="matchThumb">${modeArt(x.mode)}</div>
+      <div class="matchCardInfo">
+        <h3>${esc(x.name)} || Match No.${x.id}</h3>
+        <div class="matchDate">🕐 ${fmtDate(x.starts_at)}</div>
+        <div class="chipLine"><span class="mapChip">${L('ম্যাপ', 'Map')}: ${esc(x.map || 'Bermuda')}</span>
+        <span class="typeChip">${L('টাইপ', 'Type')}: ${esc(matchType(x))}</span><span class="phoneChip">📱</span></div>
+      </div>
+    </div>
+    <div class="matchNums">
+      <div><small>${L('মোট প্রাইজ', 'TOTAL PRIZE')}</small><b class="greenNum">${totalPrize(x)}</b></div>
+      <div><small>${L('প্রতি কিল', 'PER KILL')}</small><b>${x.per_kill}</b></div>
+      <div><small>${L('এন্ট্রি ফি', 'ENTRY FEE')}</small><b>${x.entry_fee}</b></div>
+    </div>
+    <button class="viewMore" onclick="openMatch(${x.id})">${L('আরো দেখুন', 'VIEW MORE')}</button>
+    <div class="slotBar"><div style="width:${pct}%"></div></div>
+    <div class="slotRow">
+      <span class="needPill">${need} ${L('জন প্লেয়ার লাগবে', 'Players Need')}</span>
+      <span class="joinedPill">${x.joined}/${x.slots}</span>
+      ${joined ? `<button class="joinBtn joinedBtn" onclick="openMatch(${x.id})">${L('জয়েন করেছেন', 'JOINED')}</button>`
+        : isOpen ? `<button class="joinBtn" onclick="openMatch(${x.id})">${L('জয়েন', 'JOIN')}</button>`
+        : `<button class="joinBtn closedBtn" onclick="openMatch(${x.id})">${x.status === 'completed' ? L('শেষ', 'ENDED') : L('বন্ধ', 'CLOSED')}</button>`}
+    </div>
+    ${joined ? roomBoxHtml(myEntry) : ''}
+    <div class="matchBottom" data-countdown="${esc(x.starts_at || '')}">${x.status === 'live' || started ? '<span class="playingDot"></span> ' + L('খেলা চলছে', 'PLAYING') : ''}</div>
+  </div>`;
+}
+
+function tournamentsPage() {
+  let list = selectedMode ? state.tournaments.filter(x => x.mode === selectedMode) : state.tournaments;
+  const ongoing = list.filter(x => x.status !== 'completed' && x.status !== 'cancelled');
+  const results = list.filter(x => x.status === 'completed');
+  const shown = matchTab === 'results' ? results : ongoing;
+  return `<div class="pageHead"><button class="backBtn" onclick="showPage('modes')">←</button>
+    <h2>${selectedMode ? esc(selectedMode) : L('ফ্রি ফায়ার ম্যাচ', 'Free Fire Matches')}</h2></div>
+  ${selectedMode ? `<button class="chip" onclick="selectedMode='';render()">${L('সব মোড', 'All modes')}</button>` : ''}
+  <div class="tabRow">
+    <button class="${matchTab === 'ongoing' ? 'on' : ''}" onclick="matchTab='ongoing';render()">🎮 ${L('চলমান', 'ONGOING')}</button>
+    <button class="${matchTab === 'results' ? 'on' : ''}" onclick="matchTab='results';render()">🏆 ${L('রেজাল্ট', 'RESULTS')}</button>
+  </div>
+  <div class="matchList">${shown.map(x => matchTab === 'results' ? resultCard(x) : tournamentCard(x)).join('') ||
+    `<p class="muted">${matchTab === 'results' ? L('এখনো কোনো রেজাল্ট নেই।', 'No results yet.') : L('এখন কোনো ম্যাচ নেই।', 'No matches right now.')}</p>`}</div>`;
+}
+function resultCard(x) {
+  const res = x.results || [];
+  return `<div class="matchCard"><div class="matchCardTop"><div class="matchThumb">${modeArt(x.mode)}</div>
+    <div class="matchCardInfo"><h3>${esc(x.name)} || Match No.${x.id}</h3>
+    <div class="matchDate">🕐 ${fmtDate(x.starts_at)}</div>
+    <div class="chipLine"><span class="mapChip">${L('ম্যাপ', 'Map')}: ${esc(x.map || 'Bermuda')}</span><span class="typeChip">${esc(matchType(x))}</span></div></div></div>
+    ${res.length ? `<table class="resultTable"><tr><th>#</th><th>${L('প্লেয়ার', 'Player')}</th><th>Kills</th><th>${L('প্রাইজ', 'Prize')}</th></tr>
+      ${res.map(r => `<tr><td>${r.position === 1 ? '🥇' : r.position === 2 ? '🥈' : r.position === 3 ? '🥉' : r.position}</td>
+      <td>${esc((r.gameNames && r.gameNames.length ? r.gameNames.join(', ') : r.username))}</td><td>${r.kills}</td><td>৳${r.paid}</td></tr>`).join('')}</table>`
+      : `<p class="muted">${L('রেজাল্ট শীঘ্রই দেওয়া হবে।', 'Results will be published soon.')}</p>`}
+    <button class="viewMore" onclick="openMatch(${x.id})">${L('আরো দেখুন', 'VIEW MORE')}</button></div>`;
+}
+
+function openMatch(id) {
+  selectedMatchId = id; joinOpen = false; showPrizePool = false; showParticipants = false;
+  joinTeamSize = 1; joinNames = ['', '', '', ''];
+  showPage('matchDetail');
+}
+function defaultRules(x) {
+  return [
+    L('রুম আইডি ও পাসওয়ার্ড ম্যাচ শুরুর আগে শুধু জয়েন করা প্লেয়ারদের দেওয়া হবে।', 'Room ID & password will be given to joined players before the match.'),
+    L('আপনি যে আইডি দিয়ে খেলবেন, সেই আইডির লেভেল কমপক্ষে 40 হতে হবে। এর কম হলে আপনাকে ম্যাচ খেলতে দেওয়া হবে না।', 'The ID you play with must be at least level 40, otherwise you will not be allowed to play.'),
+    L(`Match-এ সর্বমোট ${x.slots}টি Slot থাকবে। যারা সবার আগে Join করবে, সেই প্রথম ${x.slots} জনকে নিয়েই Match হবে।`, `This match has ${x.slots} slots in total, first come first served.`),
+    L('হ্যাক, প্যানেল বা টিম-আপ করলে প্রাইজ বাতিল ও অ্যাকাউন্ট ব্যান হবে।', 'Hacking, panel or team-up will cancel prizes and ban the account.'),
+    L('ম্যাচ শুরুর সময়ের আগেই রুমে জয়েন করে বসে থাকুন।', 'Join the room before the match start time.')
+  ];
+}
+function matchDetailPage() {
+  const x = state.tournaments.find(t2 => t2.id === selectedMatchId);
+  if (!x) return `<p class="muted">—</p>`;
+  const joined = me && me.myEntries.some(e => e.tournament_id === x.id);
+  const myEntry = me && me.myEntries.find(e => e.tournament_id === x.id);
+  const need = Math.max(0, x.slots - x.joined);
+  const isOpen = x.status === 'open' && need > 0;
+  const rules = x.rules ? String(x.rules).split('\n').filter(Boolean) : defaultRules(x);
+  return `<div class="pageHead"><button class="backBtn" onclick="showPage('tournaments')">←</button><h2>${L('যুদ্ধে জয়েন করুন', 'Join the Battle')}</h2></div>
+  <div class="matchHero">${modeArt(x.mode)}
+    <div class="matchHeroBody">
+      <h2>${esc(x.name)}</h2>
+      <div class="heroDate">🕐 ${fmtDate(x.starts_at)}</div>
+      <div class="chipLine">
+        <span class="heroChip green">🗺 ${esc(x.map || 'Bermuda')}</span>
+        <span class="heroChip blue">✦ ${esc(matchType(x))}</span>
+        <span class="heroChip dark">📱 Android</span>
+        <span class="heroChip purple">🎮 ${esc(x.mode.toUpperCase())}</span>
+        ${Number(x.entry_fee) === 0 ? `<span class="heroChip indigo">৳ ${L('ফ্রি এন্ট্রি', 'Free Entry')}</span>` : ''}
+      </div>
+      <div class="heroPanel">
+        <div><small>🏆 ${L('জয়ের প্রাইজ', 'WINNING PRIZE')}</small><b>${totalPrize(x)}</b></div>
+        <div><small>⚡ ${L('প্রতি কিল', 'PER KILL')}</small><b>${x.per_kill}</b></div>
+        <div><small>🎟 ${L('এন্ট্রি ফি', 'ENTRY FEE')}</small><b>${Number(x.entry_fee) === 0 ? L('ফ্রি এন্ট্রি', 'FREE ENTRY') : '৳' + x.entry_fee}</b></div>
+        <button class="prizePoolBtn" onclick="showPrizePool=!showPrizePool;render()">👁 ${L('প্রাইজ পুল', 'PRIZE POOL')}</button>
+      </div>
+      ${showPrizePool ? `<div class="prizePoolBox">
+        <div><span>🥇 ${L('১ম প্রাইজ', '1st Prize')}</span><b>৳${x.prize1}</b></div>
+        <div><span>🥈 ${L('২য় প্রাইজ', '2nd Prize')}</span><b>৳${x.prize2}</b></div>
+        <div><span>🥉 ${L('৩য় প্রাইজ', '3rd Prize')}</span><b>৳${x.prize3}</b></div>
+        <div><span>⚡ ${L('প্রতি কিল', 'Per Kill')}</span><b>৳${x.per_kill}</b></div>
+        ${x.special ? `<div><span>🎁 ${L('স্পেশাল', 'Special')}</span><b>৳${x.special}</b></div>` : ''}
+      </div>` : ''}
+    </div>
+  </div>
+  <div class="card rulesCard"><h3>⚖ ${L('নিয়মকানুন', 'RULES & REGULATIONS')}</h3>
+    <ol>${rules.map(r => `<li>${esc(r)}</li>`).join('')}</ol></div>
+  ${joined && myEntry ? `<div class="card roomDetailCard">${roomBoxHtml(myEntry)}</div>` : ''}
+  <p style="text-align:center"><button class="participantsBtn" onclick="showParticipants=!showParticipants;render()">👁 ${L('অংশগ্রহণকারীদের দেখুন', 'VIEW PARTICIPANTS')} (${x.joined})</button></p>
+  ${showParticipants ? `<div class="card">${(x.participants && x.participants.length)
+      ? x.participants.map((n, i) => `<div class="participantRow"><span class="rankNum">${i + 1}</span> ${esc(n)}</div>`).join('')
+      : `<p class="muted">${L('এখনো কেউ জয়েন করেনি।', 'No one has joined yet.')}</p>`}</div>` : ''}
+  ${x.status === 'completed' ? resultCard(x) : ''}
+  <div class="joinBar">
+    <div class="joinBarTop"><span data-countdown-text="${esc(x.starts_at || '')}"></span>
+      <span>${need} ${L('টা স্লট খালি আছে', 'Spots available')}</span></div>
+    ${joined ? `<button class="bigJoin joinedBig" disabled>✓ ${L('জয়েন করেছেন', 'JOINED')}</button>`
+      : isOpen ? `<button class="bigJoin" onclick="openJoinSheet()">${L('জয়েন করুন', 'JOIN')}</button>`
+      : `<button class="bigJoin closedBig" disabled>${x.status === 'completed' ? L('ম্যাচ শেষ', 'ENDED') : L('বন্ধ', 'CLOSED')}</button>`}
+  </div>
+  ${joinOpen ? joinSheetHtml(x, need) : ''}`;
+}
+function openJoinSheet() {
+  if (!me) return showPage('register');
+  joinOpen = true; render();
+}
+function setJoinTeam(n) {
+  for (let i = 0; i < 4; i++) { const el = document.getElementById('jn_' + i); if (el) joinNames[i] = el.value; }
+  joinTeamSize = n; render();
+}
+function joinSheetHtml(x, need) {
+  const total = Number(x.entry_fee) * joinTeamSize;
+  const teamBtn = (n, label) => `<button class="teamBtn ${joinTeamSize === n ? 'on' : ''}" onclick="setJoinTeam(${n})">${joinTeamSize === n ? '✓ ' : ''}${label}</button>`;
+  return `<div class="sheetOverlay" onclick="if(event.target===this){joinOpen=false;render()}">
+  <div class="joinSheet">
+    <h3>${L('কনফার্মেশন', 'Confirmation')}</h3>
+    <div class="confirmBox">
+      <b>${esc(x.name)}</b>
+      <div class="confirmLine"><span>${L('জনপ্রতি এন্ট্রি ফি', 'Minimum Entry Fee')} :</span><b>৳${x.entry_fee}</b></div>
+      <span class="spotsLeft">${need} ${L('টা স্লট বাকি', 'Spots left')}</span>
+    </div>
+    <div class="teamRow">${teamBtn(1, 'Solo')}${teamBtn(2, 'Duo')}${teamBtn(4, 'Squad')}</div>
+    <p class="totalFee">${L('মোট এন্ট্রি ফি', 'Total Entry Fee')}: <b>৳${total}</b></p>
+    ${Array.from({ length: joinTeamSize }, (_, i) =>
+      `<input id="jn_${i}" class="gameNameInput" placeholder="${L('গেম নাম দিন', 'Enter Game Name')} ${i + 1}" value="${esc(joinNames[i] || '')}">`).join('')}
+    <button class="confirmBtn" onclick="confirmJoin(${x.id})">✓ ${L('কনফার্ম করুন', 'CONFIRM')}</button>
+    <button class="sheetCancel" onclick="joinOpen=false;render()">${L('বাতিল', 'Cancel')}</button>
+  </div></div>`;
+}
+async function confirmJoin(id) {
+  const names = Array.from({ length: joinTeamSize }, (_, i) => (document.getElementById('jn_' + i) || {}).value || '');
+  if (names.some(n => !String(n).trim()))
+    return toastErr(joinTeamSize + L(' জনের গেম নাম দিন', ' game name(s) required'));
+  try {
+    const r = await api('/api/join', { method: 'POST', body: { tournamentId: id, teamSize: joinTeamSize, gameNames: names } });
+    joinOpen = false;
+    toastOk(L('ম্যাচে জয়েন সফল হয়েছে', 'Successfully joined the match') + ' · ৳' + r.totalFee);
+    await load();
+  } catch (e) { toastErr(e.message); }
+}
+function joinTournament(id) { openMatch(id); }
+
+/* start live countdown after every render */
+const _renderV3 = render;
+render = async function () { await _renderV3(); startCountdownTicker(); };
