@@ -1,7 +1,15 @@
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,'Noto Sans Bengali',sans-serif;background:#070812;color:#fff;padding-bottom:74px}
 a{color:#06D6E9}header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:12px 16px;background:rgba(7,8,18,.92);backdrop-filter:blur(8px);border-bottom:1px solid #26264a;flex-wrap:wrap}
-.logo{font-weight:900;font-size:22px;background:linear-gradient(90deg,#8B5CF6,#2563EB,#06D6E9);-webkit-background-clip:text;background-clip:text;color:transparent}
-.logo span{color:#fff;-webkit-text-fill-color:#fff}
+.logo{display:inline-flex;flex-direction:column;align-items:center;line-height:1;text-align:center}
+.logo .neBig{font-weight:900;font-size:30px;letter-spacing:1px;background:linear-gradient(90deg,#8B5CF6,#2563EB,#06D6E9);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 10px rgba(37,99,235,.75))}
+.logo .neSub{font-weight:800;font-size:10px;letter-spacing:4px;color:#fff;margin-top:3px;text-shadow:0 0 8px rgba(6,214,233,.8)}
+.neLogo{display:inline-flex;flex-direction:column;align-items:center;line-height:1;text-align:center}
+.neLogo .neBig{font-weight:900;background:linear-gradient(90deg,#8B5CF6,#2563EB,#06D6E9);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 22px rgba(37,99,235,.85))}
+.neLogo .neSub{font-weight:800;color:#fff;text-shadow:0 0 12px rgba(6,214,233,.85)}
+.neLogo.lg .neBig{font-size:96px;letter-spacing:2px}
+.neLogo.lg .neSub{font-size:24px;letter-spacing:9px;margin-top:8px}
+.neLogo.md .neBig{font-size:64px;letter-spacing:2px}
+.neLogo.md .neSub{font-size:17px;letter-spacing:7px;margin-top:6px}
 nav{display:flex;gap:6px;flex-wrap:wrap}nav button{background:none;border:0;color:#cfd2ff;padding:8px 10px;border-radius:10px;cursor:pointer;font-size:15px}
 nav button.on{background:linear-gradient(90deg,#8B5CF6,#2563EB);color:#fff}
 .headRight{margin-left:auto;display:flex;gap:10px;align-items:center}.lang{display:flex;border:1px solid #3a3a6e;border-radius:12px;overflow:hidden}
@@ -212,7 +220,7 @@ details{background:#101128;border:1px solid #26264a;border-radius:14px;padding:1
 
 /* ===== Landing (website / browser mode) ===== */
 .landing{text-align:center;padding:34px 6px 8px;background:radial-gradient(560px 340px at 50% 0,rgba(37,99,235,.28),transparent 70%)}
-.landIcon{width:118px;height:118px;margin:0 auto;border-radius:28px;padding:10px;background:linear-gradient(145deg,#2563EB,#1d4ed8 55%,#0ea5e9);box-shadow:0 0 42px rgba(37,99,235,.75),inset 0 1px 0 rgba(255,255,255,.35);border:1px solid rgba(147,197,253,.6)}
+.landIcon{width:190px;height:190px;margin:0 auto;border-radius:28px;padding:10px;background:linear-gradient(145deg,#2563EB,#1d4ed8 55%,#0ea5e9);box-shadow:0 0 42px rgba(37,99,235,.75),inset 0 1px 0 rgba(255,255,255,.35);border:1px solid rgba(147,197,253,.6)}
 .landIcon img{width:100%;height:100%;border-radius:20px;display:block}
 .landBrand{margin-top:16px;font-weight:900;letter-spacing:2px;color:#9be7f5;font-size:14px}
 .landSmall{margin-top:14px;color:#a5b4fc;font-size:19px;font-weight:600}
@@ -247,3 +255,14 @@ details{background:#101128;border:1px solid #26264a;border-radius:14px;padding:1
 .czGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
 .czToggle{display:flex;gap:9px;align-items:center;background:#151633;border:1px solid #2c2c5e;border-radius:12px;padding:11px 12px;cursor:pointer;font-size:14px}
 .czToggle input{width:auto;margin:0;transform:scale(1.25)}
+
+/* boot / loading screen */
+.bootLoader{text-align:center;padding:70px 20px 90px}
+.bootLoader .neLogo{animation:bootPulse 1.6s ease-in-out infinite}
+.bootBrand{font-weight:900;font-size:26px;margin:18px 0 6px;color:#fff}
+.bootBrand span{background:linear-gradient(90deg,#8B5CF6,#2563EB,#06D6E9);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bootMsg{font-size:18px;font-weight:700;color:#e6e8ff;line-height:1.6;margin:14px auto 4px;max-width:420px}
+.bootMsgEn{font-size:14px;color:#9aa3d0;line-height:1.6;margin:0 auto;max-width:420px}
+.bootSpin{width:46px;height:46px;margin:26px auto 6px;border-radius:50%;border:5px solid rgba(99,102,241,.25);border-top-color:#06D6E9;border-right-color:#8B5CF6;animation:bootRot .8s linear infinite}
+@keyframes bootRot{to{transform:rotate(360deg)}}
+@keyframes bootPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}

@@ -8,17 +8,32 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg">
 <link rel="stylesheet" href="/style.css">
+<style>
+body{background:#070812;color:#fff;margin:0;font-family:system-ui,'Noto Sans Bengali',sans-serif}
+.bootLoader{text-align:center;padding:70px 20px 90px}
+.bootLogo{display:inline-flex;flex-direction:column;align-items:center;line-height:1;text-align:center;animation:bootPulse 1.6s ease-in-out infinite}.bootLogo .neBig{font-weight:900;font-size:96px;letter-spacing:2px;background:linear-gradient(90deg,#8B5CF6,#2563EB,#06D6E9);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 22px rgba(37,99,235,.85))}.bootLogo .neSub{font-weight:800;font-size:24px;letter-spacing:9px;color:#fff;margin-top:8px;text-shadow:0 0 12px rgba(6,214,233,.85)}
+.bootMsg{font-size:18px;font-weight:700;color:#e6e8ff;line-height:1.6;margin:14px auto 4px;max-width:420px}
+.bootMsgEn{font-size:14px;color:#9aa3d0;line-height:1.6;margin:0 auto;max-width:420px}
+.bootSpin{width:46px;height:46px;margin:26px auto 6px;border-radius:50%;border:5px solid rgba(99,102,241,.25);border-top-color:#06D6E9;border-right-color:#8B5CF6;animation:bootRot .8s linear infinite}
+@keyframes bootRot{to{transform:rotate(360deg)}}
+@keyframes bootPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+</style>
 </head>
 <body>
 <header>
-  <div class="logo">NE <span>ESPORTS BD</span></div>
+  <div class="logo"><span class="neBig">NE</span><span class="neSub">ESPORTS BD</span></div>
   <nav id="mainNav"></nav>
   <div class="headRight">
     <div class="lang"><button id="langBn">বাংলা</button><button id="langEn">EN</button></div>
     <div id="userChip"></div>
   </div>
 </header>
-<main id="app"></main>
+<main id="app"><div class="bootLoader" id="bootLoader">
+  <div class="bootLogo"><span class="neBig">NE</span><span class="neSub">ESPORTS BD</span></div>
+  <div class="bootSpin"></div>
+  <p class="bootMsg">কিছুক্ষণ অপেক্ষা করুন, ওয়েবসাইটটি নতুনভাবে রিফ্রেশ হয়ে আসছে...</p>
+  <p class="bootMsgEn">Please wait a moment, the website is refreshing and loading...</p>
+</div></main>
 <footer>
   <p><b>NE ESPORTS BD</b> — YOUR SKILL. YOUR GLORY. YOUR LEGACY.</p>
   <p class="muted"><a href="#" onclick="showPage('rules');return false" data-i18n="rules"></a> ·
@@ -28,6 +43,12 @@
 </footer>
 <nav id="bottomNav"></nav>
 <div id="toast"></div>
+<script>
+/* If data has not loaded in 15s (e.g. free server waking up), auto-retry. */
+window.__bootTimer = setTimeout(function () {
+  if (document.getElementById('bootLoader')) location.reload();
+}, 15000);
+</script>
 <script src="/app.js"></script>
 </body>
 </html>

@@ -45,6 +45,17 @@ const T = {
 };
 const t = k => (T[lang] && T[lang][k]) || T.en[k] || k;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* Boot loader: shown while data loads / server wakes; index.html has same placeholder inline. */
+function loadingHtml() {
+  return `<div class="bootLoader" id="bootLoader">
+    <div class="neLogo lg"><span class="neBig">NE</span><span class="neSub">ESPORTS BD</span></div>
+    <div class="bootSpin"></div>
+    <p class="bootMsg">কিছুক্ষণ অপেক্ষা করুন, ওয়েবসাইটটি নতুনভাবে রিফ্রেশ হয়ে আসছে...</p>
+    <p class="bootMsgEn">Please wait a moment, the website is refreshing and loading...</p>
+  </div>`;
+}
+function bootDone() { if (window.__bootTimer) { clearTimeout(window.__bootTimer); window.__bootTimer = null; } }
 function toast(msg) { const el = $('#toast'); el.textContent = msg; el.style.display = 'block'; setTimeout(() => el.style.display = 'none', 4500); }
 async function api(path, opts = {}) {
   const r = await fetch(path, { method: opts.method || 'GET', headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) },
@@ -107,7 +118,7 @@ async function installApp() {
 function homePage() {
   const c = state.counters;
   return `<section class="hero"><div class="tag">YOUR SKILL. YOUR GLORY. YOUR LEGACY.</div>
-    <h1>NE ESPORTS BD</h1>
+    <h1 class="neLogo md"><span class="neBig">NE</span><span class="neSub">ESPORTS BD</span></h1>
     <p>${lang === 'bn' ? 'Free Fire টুর্নামেন্ট খেলুন, প্রাইজ জিতুন — প্রতিদিন ম্যাচ, প্রতি কিলে রিওয়ার্ড।' : 'Play Free Fire tournaments and win prizes — daily matches, per-kill rewards.'}</p>
     <button class="btn" onclick="showPage('tournaments')">${t('join')}</button>
     <button class="btn ghost" onclick="showPage('ranking')">${t('leaderboard')}</button></section>
@@ -379,7 +390,7 @@ function staticPage(p) {
   return `<div class="card"><h2>${p}</h2><p style="white-space:pre-line">${esc(p === 'rules' && bodies.rulesCustom ? bodies.rulesCustom : (bodies[p] || ''))}</p></div>`;
 }
 async function load(rerender = true) {
-  state = await api('/api/state');
+  state = await api('/api/state'); bootDone();
   if (token) { try { me = await api('/api/me'); } catch { me = null; token = ''; localStorage.removeItem('token'); } }
   if (rerender) render();
 }
@@ -389,7 +400,7 @@ async function render() {
   document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
   $('#mainNav').innerHTML = navHtml(); $('#bottomNav').innerHTML = navHtml();
   $('#userChip').textContent = me ? `${me.user.playerId} · ৳${me.user.balance}` : '';
-  if (!state) { $('#app').innerHTML = '<p>Loading…</p>'; return; }
+  if (!state) { $('#app').innerHTML = loadingHtml(); return; }
   let html = '';
   if (page === 'home') html = homePage();
   else if (page === 'tournaments') html = `<h2>${t('tournaments')}</h2><div class="grid">${state.tournaments.map(tournamentCard).join('') || '<p class="muted">—</p>'}</div>`;
@@ -405,7 +416,7 @@ async function render() {
   $('#app').innerHTML = html;
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
-load().catch(e => { $('#app').innerHTML = '<p>' + esc(e.message) + '</p>'; });
+load().catch(e => { $('#app').innerHTML = loadingHtml(); });
 
 /* ===== UI v2: Games-Club-style structure, original NE ESPORTS BD branding ===== */
 let selectedMode = '', stmtFilter = 'all', stmtSearch = '', depositStep = 1, depositAmount = '', withdrawChannel = 'bKash', referTab = 'info', rankTab = 'weekly';
@@ -757,7 +768,7 @@ async function render() {
   document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
   $('#mainNav').innerHTML = navHtml(); $('#bottomNav').innerHTML = bottomNavHtml();
   $('#userChip').innerHTML = me ? `<button class="chipBalance" onclick="showPage('wallet')">৳ ${Number(me.user.balance || 0).toFixed(2)}</button>` : '';
-  if (!state) { $('#app').innerHTML = '<p>Loading…</p>'; return; }
+  if (!state) { $('#app').innerHTML = loadingHtml(); return; }
   let html = '';
   if (page === 'home') html = homePage();
   else if (page === 'modes') html = modesPage();
@@ -797,8 +808,8 @@ function landingPage() {
   const stat = (cls, icon, value, label) => `<div class="landStat ${cls}"><div class="landStatIcon">${icon}</div>
     <div class="landStatVal">${value}</div><div class="landStatLabel">${label}</div></div>`;
   return `<section class="landing">
-    <div class="landIcon"><img src="/icon.svg" alt="NE ESPORTS BD"></div>
-    <div class="landBrand">NE ESPORTS BD</div>
+    <div class="landIcon"><svg viewBox="0 0 512 512" role="img" aria-label="NE ESPORTS BD" style="width:100%;height:100%;display:block;border-radius:20px"><defs><linearGradient id="neG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8B5CF6"/><stop offset=".55" stop-color="#2563EB"/><stop offset="1" stop-color="#06D6E9"/></linearGradient></defs><rect width="512" height="512" rx="96" fill="#070812"/><text x="50%" y="52%" font-family="Arial,sans-serif" font-size="215" font-weight="900" fill="url(#neG)" text-anchor="middle">NE</text><text x="50%" y="72%" font-family="Arial,sans-serif" font-size="62" font-weight="900" letter-spacing="8" fill="#ffffff" text-anchor="middle">ESPORTS BD</text></svg></div>
+    <div class="neLogo md" style="margin-top:18px"><span class="neBig">NE</span><span class="neSub">ESPORTS BD</span></div>
     <div class="landSmall">${bn ? 'বাংলাদেশের' : "Bangladesh's"}</div>
     <h1 class="landHead">${esc(bn ? (cz().headlineBn || '#১ গেমিং প্ল্যাটফর্ম') : (cz().headlineEn || '#1 Gaming Platform'))}</h1>
     <div class="landTag">${esc(bn ? (cz().taglineBn || 'খেলুন • জিতুন • উপভোগ করুন') : (cz().taglineEn || 'Play • Win • Enjoy'))}</div>
@@ -829,7 +840,7 @@ function landingPage() {
 function homePage() {
   const c = state.counters;
   return `<section class="hero"><div class="tag">YOUR SKILL. YOUR GLORY. YOUR LEGACY.</div>
-    <h1>NE ESPORTS BD</h1>
+    <h1 class="neLogo md"><span class="neBig">NE</span><span class="neSub">ESPORTS BD</span></h1>
     <p>${lang === 'bn' ? 'Free Fire টুর্নামেন্ট খেলুন, প্রাইজ জিতুন — প্রতিদিন ম্যাচ, প্রতি কিলে রিওয়ার্ড।' : 'Play Free Fire tournaments and win prizes — daily matches, per-kill rewards.'}</p>
     <button class="btn" onclick="showPage('modes')">${t('join')}</button>
     <button class="btn ghost" onclick="showPage('ranking')">${t('leaderboard')}</button></section>
@@ -860,7 +871,7 @@ function showPage(p) {
 }
 
 async function load(rerender = true) {
-  state = await api('/api/state');
+  state = await api('/api/state'); bootDone();
   if (IS_APP && token) { try { me = await api('/api/me'); } catch { me = null; token = ''; localStorage.removeItem('token'); } }
   else me = null;
   if (rerender) render();
@@ -873,13 +884,13 @@ async function render() {
   if (!IS_APP) {
     $('#mainNav').innerHTML = ''; $('#bottomNav').innerHTML = ''; $('#userChip').innerHTML = '';
     if (!LANDING_PAGES.includes(page)) page = 'home';
-    if (!state) { $('#app').innerHTML = '<p>Loading…</p>'; return; }
+    if (!state) { $('#app').innerHTML = loadingHtml(); return; }
     $('#app').innerHTML = page === 'home' ? landingPage() : staticPage(page);
     return;
   }
   $('#mainNav').innerHTML = navHtml(); $('#bottomNav').innerHTML = bottomNavHtml();
   $('#userChip').innerHTML = me ? `<button class="chipBalance" onclick="showPage('wallet')">৳ ${Number(me.user.balance || 0).toFixed(2)}</button>` : '';
-  if (!state) { $('#app').innerHTML = '<p>Loading…</p>'; return; }
+  if (!state) { $('#app').innerHTML = loadingHtml(); return; }
   if (!me && !APP_PUBLIC_PAGES.includes(page)) page = 'login';
   if (page === 'home') page = 'modes';
   if (page === 'ranking' && cz().leaderboardEnabled === false) page = 'modes';
