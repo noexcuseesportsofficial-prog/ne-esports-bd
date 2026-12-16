@@ -9,6 +9,20 @@ const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 const MODES = ['Solo BR','Duo BR','Pro League','Survival','CS 4 vs 4','Clash Squad','Lone Wolf','CS Headshot','Lose 2 Win','Free Match','BR Squad','CS Solo','CS Duo','CS Squad','Last Win'];
 const MODE_ALIASES = { 'BR Solo':'Solo BR', 'BR Duo':'Duo BR', 'Lone Wolf Solo':'Lone Wolf' };
+
+const BR_MAPS=['Bermuda','Purgatory','Kalahari','Alpine','NeXTerra','Solara'];
+const CS_MAPS=['Bermuda','Purgatory','Kalahari','Alpine','NeXTerra'];
+const LONE_WOLF_MAPS=['Lone Wolf Arena','Iron Cage','Lone Wolf - Bermuda','Lone Wolf - Kalahari','Lone Wolf - Purgatory','Desert Arena'];
+function mapsForMode(mode){
+  if(mode==='Lone Wolf') return LONE_WOLF_MAPS;
+  if(['CS 4 vs 4','Clash Squad','CS Headshot','CS Solo','CS Duo','CS Squad','Lose 2 Win','Last Win'].includes(mode)) return CS_MAPS;
+  return BR_MAPS;
+}
+function normalizeMap(mode,map){
+  const maps=mapsForMode(mode); const m=String(map||'').trim();
+  return maps.includes(m) ? m : maps[0];
+}
+
 const canonicalMode = m => MODE_ALIASES[m] || m;
 const PAYMENT_SLOTS = ['bKash','Nagad','Rocket'];
 function paymentSlotsIn(name) {
@@ -675,7 +689,7 @@ app.post('/api/admin/tournament', auth, adminOnly, wrap(async (req, res) => {
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`,
     [b.name || b.mode + ' Tournament', b.mode, +b.entryFee || 0, +b.prize1 || 0, +b.prize2 || 0, +b.prize3 || 0,
      +b.perKill || 0, +b.special || 0, +b.slots || 48, startsAt, b.deadline || '', b.rules || '', b.status || 'open', now(),
-     String(b.map || 'Bermuda').slice(0, 40)]);
+     normalizeMap(b.mode, b.map)]);
   await audit(req.user.id, 'create_tournament', rows[0].id);
   res.json({ ok: true, id: rows[0].id });
 }));
@@ -688,8 +702,9 @@ app.post('/api/admin/tournament/update', auth, adminOnly, wrap(async (req, res) 
     if (!startsAt) throw new Error('ম্যাচ শুরুর তারিখ ও সময় ঠিকমতো সিলেক্ট করুন / Please select a valid match start date & time');
   }
   const newRoomId = b.roomId ?? t.room_id, newRoomPass = b.roomPass ?? t.room_pass;
-  await q('UPDATE tournaments SET room_id=?, room_pass=?, status=?, starts_at=? WHERE id=?',
-    [newRoomId, newRoomPass, b.status || t.status, startsAt, t.id]);
+  const newMap = (b.map !== undefined && String(b.map).trim() !== '') ? normalizeMap(t.mode, b.map) : (t.map || normalizeMap(t.mode, ''));
+  await q('UPDATE tournaments SET room_id=?, room_pass=?, status=?, starts_at=?, map=? WHERE id=?',
+    [newRoomId, newRoomPass, b.status || t.status, startsAt, newMap, t.id]);
   if (newRoomId && (String(newRoomId) !== String(t.room_id || '') || String(newRoomPass || '') !== String(t.room_pass || '')))
     await notifyJoined(t, 'room', '🔑 রুম আইডি ও পাসওয়ার্ড দেওয়া হয়েছে / Room ID & password given',
       t.name + ' — ম্যাচে ঢুকে রুম আইডি ও পাসওয়ার্ড দেখুন / Open the match to see room ID & password');

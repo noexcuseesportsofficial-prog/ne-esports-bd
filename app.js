@@ -43,6 +43,26 @@ const T = {
     comingSoon:'Download the Android app (APK) and install it on your phone. Your phone may warn about an "unknown app" — allow it in Settings and tap Install.',
     install:'Download App (APK)', faq:'FAQ', rank:'Rank', winnings:'Verified Winnings', level:'Level' }
 };
+
+/* Map options per mode: BR / CS / Lone Wolf each have their own maps */
+const BR_MAPS=['Bermuda','Purgatory','Kalahari','Alpine','NeXTerra','Solara'];
+const CS_MAPS=['Bermuda','Purgatory','Kalahari','Alpine','NeXTerra'];
+const LONE_WOLF_MAPS=['Lone Wolf Arena','Iron Cage','Lone Wolf - Bermuda','Lone Wolf - Kalahari','Lone Wolf - Purgatory','Desert Arena'];
+function mapsForMode(mode){
+  if(mode==='Lone Wolf') return LONE_WOLF_MAPS;
+  if(['CS 4 vs 4','Clash Squad','CS Headshot','CS Solo','CS Duo','CS Squad','Lose 2 Win','Last Win'].includes(mode)) return CS_MAPS;
+  return BR_MAPS; /* Solo BR, Duo BR, BR Squad, Survival, Pro League, Free Match */
+}
+function mapOptionsHtml(mode,selected){
+  const maps=[...mapsForMode(mode)];
+  if(selected && !maps.includes(selected)) maps.unshift(selected); /* keep legacy map visible in edit form */
+  return maps.map(m=>`<option ${m===selected?'selected':''}>${esc(m)}</option>`).join('');
+}
+function onAdminModeChange(){
+  const mode=($('#a_mode')||{}).value; const sel=$('#a_map');
+  if(sel) sel.innerHTML=mapOptionsHtml(mode, mapsForMode(mode)[0]);
+}
+
 const t = k => (T[lang] && T[lang][k]) || T.en[k] || k;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -399,7 +419,7 @@ async function adminPage() {
     <label>${L('ম্যাচের নাম', 'Match name')}</label>
     <input id="a_name" placeholder="${L('ম্যাচের নাম', 'Name')}">
     <label>${L('মোড', 'Mode')}</label>
-    <select id="a_mode">${state.modes.map(m => `<option>${m}</option>`).join('')}</select>
+    <select id="a_mode" onchange="onAdminModeChange()">${state.modes.map(m => `<option>${m}</option>`).join('')}</select>
     <div class="adminFormGrid">
       <div><label>${L('এন্ট্রি ফি (৳)', 'Entry fee (৳)')}</label><input id="a_entry" type="number" placeholder="0"></div>
       <div><label>${L('স্লট', 'Slots')}</label><input id="a_slots" type="number" placeholder="48" value="48"></div>
@@ -411,7 +431,7 @@ async function adminPage() {
     <label>${L('ম্যাচ শুরুর তারিখ ও সময় (কাউন্টডাউন এই সময় পর্যন্ত চলবে)', 'Match start date & time (countdown runs until this time)')}</label>
     <input id="a_start" type="datetime-local" required>
     <label>${L('ম্যাপ', 'Map')}</label>
-    <select id="a_map"><option>Bermuda</option><option>Purgatory</option><option>Kalahari</option><option>Alpine</option><option>NeXTerra</option><option>Solara</option></select>
+    <select id="a_map">${mapOptionsHtml(state.modes[0] || 'Solo BR', mapsForMode(state.modes[0] || 'Solo BR')[0])}</select>
     <label>${L('নিয়ম (খালি রাখলে ডিফল্ট নিয়ম)', 'Rules (empty = default rules)')}</label>
     <textarea id="a_rules" placeholder="${L('নিয়ম', 'Rules')}" rows="2"></textarea>
     <button class="btn adminFullBtn" onclick="adminCreate()">${L('ম্যাচ তৈরি করুন', 'Create Match')}</button></div>
@@ -419,6 +439,8 @@ async function adminPage() {
     ${a.tournaments.length ? a.tournaments.map(x => `<details class="adminMatch"><summary><span class="adminMatchTitle"><b>${esc(x.name)}</b><span class="muted">${esc(x.mode)} · ${x.entries.length}/${x.slots} ${L('জন', 'joined')}</span></span>${statusBadge(x.status)}</summary>
       <label>${L('ম্যাচ শুরুর তারিখ ও সময় (কাউন্টডাউন)', 'Match start date & time (countdown)')}</label>
       <input id="start_${x.id}" type="datetime-local" value="${dhakaInputValue(x.starts_at)}">
+      <label>${L('ম্যাপ', 'Map')} (${esc(x.mode)})</label>
+      <select id="map_${x.id}">${mapOptionsHtml(x.mode, x.map || mapsForMode(x.mode)[0])}</select>
       <div class="adminFormGrid">
         <div><label>Room ID</label><input id="room_${x.id}" placeholder="Room ID" value="${esc(x.room_id || '')}"></div>
         <div><label>Room Password</label><input id="rpass_${x.id}" placeholder="Room Password" value="${esc(x.room_pass || '')}"></div>
@@ -585,8 +607,8 @@ async function adminPage() {
 async function refreshAdmin() { adminState = null; await load(false); render(); }
 async function adminCreate() { if (!$('#a_start').value) return toastErr(L('ম্যাচ শুরুর তারিখ ও সময় সিলেক্ট করুন', 'Please select the match start date & time')); try { await api('/api/admin/tournament', { method: 'POST', body: { name: $('#a_name').value, mode: $('#a_mode').value,
   entryFee: $('#a_entry').value, slots: $('#a_slots').value, prize1: $('#a_p1').value, prize2: $('#a_p2').value, prize3: $('#a_p3').value,
-  perKill: $('#a_kill').value, startsAt: $('#a_start').value, rules: $('#a_rules').value, map: ($('#a_map')||{}).value || 'Bermuda' } }); toast('✅'); refreshAdmin(); } catch (e) { toast(e.message); } }
-async function adminUpdate(id) { try { await api('/api/admin/tournament/update', { method: 'POST', body: { id, startsAt: ($('#start_' + id) || {}).value || '', roomId: $('#room_' + id).value, roomPass: $('#rpass_' + id).value, status: $('#rstatus_' + id).value } }); toast('✅'); refreshAdmin(); } catch (e) { toast(e.message); } }
+  perKill: $('#a_kill').value, startsAt: $('#a_start').value, rules: $('#a_rules').value, map: ($('#a_map')||{}).value || mapsForMode($('#a_mode').value)[0] } }); toast('✅'); refreshAdmin(); } catch (e) { toast(e.message); } }
+async function adminUpdate(id) { try { await api('/api/admin/tournament/update', { method: 'POST', body: { id, startsAt: ($('#start_' + id) || {}).value || '', roomId: $('#room_' + id).value, roomPass: $('#rpass_' + id).value, status: $('#rstatus_' + id).value, map: ($('#map_' + id) || {}).value || '' } }); toast('✅'); refreshAdmin(); } catch (e) { toast(e.message); } }
 async function adminDeleteMatch(id) {
   const x = ((adminState && adminState.tournaments) || []).find(t => t.id === id);
   const entries = x ? x.entries : [];
@@ -1291,7 +1313,7 @@ function tournamentCard(x) {
       <div class="matchCardInfo">
         <h3>${esc(x.name)} || Match No.${x.id}</h3>
         <div class="matchDate">🕐 ${fmtDate(x.starts_at)}</div>
-        <div class="chipLine"><span class="mapChip">${L('ম্যাপ', 'Map')}: ${esc(x.map || 'Bermuda')}</span>
+        <div class="chipLine"><span class="mapChip">${L('ম্যাপ', 'Map')}: ${esc(x.map || mapsForMode(x.mode)[0])}</span>
         <span class="typeChip">${L('টাইপ', 'Type')}: ${esc(matchType(x))}</span><span class="phoneChip">📱</span></div>
       </div>
     </div>
@@ -1334,7 +1356,7 @@ function resultCard(x) {
   return `<div class="matchCard"><div class="matchCardTop"><div class="matchThumb">${modeArt(x.mode)}</div>
     <div class="matchCardInfo"><h3>${esc(x.name)} || Match No.${x.id}</h3>
     <div class="matchDate">🕐 ${fmtDate(x.starts_at)}</div>
-    <div class="chipLine"><span class="mapChip">${L('ম্যাপ', 'Map')}: ${esc(x.map || 'Bermuda')}</span><span class="typeChip">${esc(matchType(x))}</span></div></div></div>
+    <div class="chipLine"><span class="mapChip">${L('ম্যাপ', 'Map')}: ${esc(x.map || mapsForMode(x.mode)[0])}</span><span class="typeChip">${esc(matchType(x))}</span></div></div></div>
     ${res.length ? `<table class="resultTable"><tr><th>#</th><th>${L('প্লেয়ার', 'Player')}</th><th>Kills</th><th>${L('প্রাইজ', 'Prize')}</th></tr>
       ${res.map(r => `<tr><td>${r.position === 1 ? '🥇' : r.position === 2 ? '🥈' : r.position === 3 ? '🥉' : r.position}</td>
       <td>${esc((r.gameNames && r.gameNames.length ? r.gameNames.join(', ') : r.username))}</td><td>${r.kills}</td><td>৳${r.paid}</td></tr>`).join('')}</table>`
@@ -1371,7 +1393,7 @@ function matchDetailPage() {
       <h2>${esc(x.name)}</h2>
       <div class="heroDate">🕐 ${fmtDate(x.starts_at)}</div>
       <div class="chipLine">
-        <span class="heroChip green">🗺 ${esc(x.map || 'Bermuda')}</span>
+        <span class="heroChip green">🗺 ${esc(x.map || mapsForMode(x.mode)[0])}</span>
         <span class="heroChip blue">✦ ${esc(matchType(x))}</span>
         <span class="heroChip dark">📱 Android</span>
         <span class="heroChip purple">🎮 ${esc(x.mode.toUpperCase())}</span>
