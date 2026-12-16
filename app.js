@@ -8,7 +8,7 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferr
 const T = {
   bn: { home:'হোম', tournaments:'টুর্নামেন্ট', ranking:'র‍্যাংকিং', wallet:'ওয়ালেট', profile:'প্রোফাইল', login:'লগইন', register:'রেজিস্ট্রেশন',
     download:'অ্যাপ ডাউনলোড করুন', join:'টুর্নামেন্টে জয়েন করুন', leaderboard:'লিডারবোর্ড দেখুন', how:'কীভাবে খেলবেন',
-    step1:'অ্যাপ ইনস্টল করুন', step1d:'নিচের বাটনে চাপ দিয়ে অ্যাপটি হোম স্ক্রিনে ইনস্টল করুন।',
+    step1:'অ্যাপ ইনস্টল করুন', step1d:'নিচের বাটনে চাপ দিয়ে APK ডাউনলোড করে ফোনে ইনস্টল করুন।',
     step2:'অ্যাকাউন্ট খুলুন', step2d:'নাম, ইউজারনেম, Gmail আর মোবাইল নম্বর দিয়ে অ্যাকাউন্ট খুলুন, Gmail-এর কোড দিয়ে verify করুন।',
     step3:'টাকা যোগ করুন', step3d:'bKash/Nagad-এ টাকা পাঠিয়ে TrxID দিন, অ্যাডমিন যাচাই করে ওয়ালেটে যোগ করবেন।',
     step4:'ম্যাচ খেলুন ও জিতুন', step4d:'টুর্নামেন্টে জয়েন করুন, রুম আইডি পেয়ে খেলুন, জিতলে প্রাইজ ওয়ালেটে যাবে।',
@@ -22,11 +22,11 @@ const T = {
     balance:'ওয়ালেট ব্যালেন্স', deposit:'ডিপোজিট', withdraw:'উইথড্র', amount:'পরিমাণ (৳)', sender:'আপনার নম্বর', trxid:'TrxID',
     method:'পেমেন্ট মেথড', yourNumber:'আপনার bKash/Nagad নম্বর', submit:'সাবমিট', history:'লেনদেনের হিস্ট্রি',
     admin:'অ্যাডমিন প্যানেল', logout:'লগআউট', support:'সাপোর্ট', rules:'নিয়মকানুন', help:'হেল্প সেন্টার',
-    notGarena:'এটি অফিসিয়াল Garena অ্যাপ নয়।', comingSoon:'Android অ্যাপ (APK) শীঘ্রই আসছে — এখন হোম স্ক্রিনে ইনস্টল করে অ্যাপের মতো ব্যবহার করুন।',
-    install:'অ্যাপ ইনস্টল করুন', faq:'সাধারণ প্রশ্ন', rank:'র‍্যাংক', winnings:'Verified জয়', level:'লেভেল' },
+    notGarena:'এটি অফিসিয়াল Garena অ্যাপ নয়।', comingSoon:'Android অ্যাপ (APK) ডাউনলোড করে ফোনে ইনস্টল করুন। ইনস্টলের সময় ফোন "অজানা অ্যাপ" বলে সতর্ক করতে পারে — Settings থেকে Allow করে Install চাপুন।',
+    install:'অ্যাপ ডাউনলোড করুন (APK)', faq:'সাধারণ প্রশ্ন', rank:'র‍্যাংক', winnings:'Verified জয়', level:'লেভেল' },
   en: { home:'Home', tournaments:'Tournaments', ranking:'Ranking', wallet:'Wallet', profile:'Profile', login:'Login', register:'Register',
     download:'Download the App', join:'Join Tournament', leaderboard:'View Leaderboard', how:'How to Play',
-    step1:'Install the app', step1d:'Tap the button below to install the app to your home screen.',
+    step1:'Install the app', step1d:'Tap the button below to download the APK and install it on your phone.',
     step2:'Create account', step2d:'Register with name, username, Gmail and mobile, then verify with the Gmail code.',
     step3:'Add money', step3d:'Send money via bKash/Nagad, submit the TrxID, admin verifies and credits your wallet.',
     step4:'Play & win', step4d:'Join a tournament, get the room ID, play, and prizes go to your wallet.',
@@ -40,8 +40,8 @@ const T = {
     balance:'Wallet Balance', deposit:'Deposit', withdraw:'Withdraw', amount:'Amount (৳)', sender:'Your number', trxid:'TrxID',
     method:'Payment Method', yourNumber:'Your bKash/Nagad number', submit:'Submit', history:'Transaction History',
     admin:'Admin Panel', logout:'Log out', support:'Support', rules:'Rules', help:'Help Center',
-    notGarena:'This is not an official Garena application.', comingSoon:'Android app (APK) coming soon — install to home screen now and use it like an app.',
-    install:'Install App', faq:'FAQ', rank:'Rank', winnings:'Verified Winnings', level:'Level' }
+    notGarena:'This is not an official Garena application.', comingSoon:'Download the Android app (APK) and install it on your phone. Your phone may warn about an "unknown app" — allow it in Settings and tap Install.',
+    install:'Download App (APK)', faq:'FAQ', rank:'Rank', winnings:'Verified Winnings', level:'Level' }
 };
 const t = k => (T[lang] && T[lang][k]) || T.en[k] || k;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -96,7 +96,7 @@ function homePage() {
     <button class="btn ghost" onclick="showPage('ranking')">${t('leaderboard')}</button></section>
   <section class="card" style="text-align:center;margin-top:16px"><h2>📱 ${t('download')}</h2>
     <p class="muted">${t('comingSoon')}</p>
-    <button class="btn" onclick="installApp()">${t('install')}</button></section>
+    <a class="btn" href="/ne-esports-bd.apk" download style="display:inline-block;text-decoration:none">${t('install')}</a></section>
   <div class="grid">
     <div class="card"><div class="big">${c.players}</div>${t('players')}</div>
     <div class="card"><div class="big">${c.tournaments}</div>${t('totalT')}</div>
