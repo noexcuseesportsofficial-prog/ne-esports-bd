@@ -64,6 +64,23 @@ async function api(path, opts = {}) {
   if (!r.ok) throw new Error(data.error || 'Error');
   return data;
 }
+
+/* Push notifications: Android app passes FCM token via bridge */
+let pushTokenSent='';
+async function registerPushToken(tok){
+  if(!tok||!token||tok===pushTokenSent) return;
+  try{ await api('/api/push-token',{method:'POST',body:{token:tok,platform:'android'}}); pushTokenSent=tok; }catch(e){}
+}
+window.onPushToken=function(tok){ registerPushToken(tok); };
+function initPush(){
+  try{
+    if(window.AndroidPush){
+      if(window.AndroidPush.requestPermission) window.AndroidPush.requestPermission();
+      const tok=window.AndroidPush.getToken&&window.AndroidPush.getToken();
+      if(tok) registerPushToken(tok);
+    }
+  }catch(e){}
+}
 function setLang(l) { lang = l; localStorage.setItem('lang', l); render(); }
 $('#langBn').onclick = () => setLang('bn'); $('#langEn').onclick = () => setLang('en');
 
@@ -264,16 +281,21 @@ async function adminPage() {
       <input id="a_p1" type="number" placeholder="1st prize"><input id="a_p2" type="number" placeholder="2nd prize">
       <input id="a_p3" type="number" placeholder="3rd prize"><input id="a_kill" type="number" placeholder="Per kill">
     </div>
-    <input id="a_start" placeholder="Date & time (e.g. 2026-12-20 8:00 PM)">
+    <label>${L('ম্যাচ শুরুর তারিখ ও সময় (কাউন্টডাউন এই সময় পর্যন্ত চলবে)', 'Match start date & time (countdown runs until this time)')}</label>
+    <input id="a_start" type="datetime-local" required>
     <select id="a_map"><option>Bermuda</option><option>Purgatory</option><option>Kalahari</option><option>Alpine</option><option>NeXTerra</option><option>Solara</option></select>
     <textarea id="a_rules" placeholder="Rules" rows="2"></textarea>
     <button class="btn small" onclick="adminCreate()">Create</button></div>
   <div class="card"><h3>Tournaments / Room / Results</h3>
     ${a.tournaments.map(x => `<details><summary><b>${esc(x.name)}</b> · ${esc(x.mode)} · ${esc(x.status)} · ${x.entries.length}/${x.slots}</summary>
+      <label>${L('ম্যাচ শুরুর তারিখ ও সময় (কাউন্টডাউন)', 'Match start date & time (countdown)')}</label>
+      <input id="start_${x.id}" type="datetime-local" value="${dhakaInputValue(x.starts_at)}">
       <input id="room_${x.id}" placeholder="Room ID" value="${esc(x.room_id || '')}">
       <input id="rpass_${x.id}" placeholder="Room Password" value="${esc(x.room_pass || '')}">
-      <select id="rstatus_${x.id}">${['open','closed','live','completed','cancelled'].map(s => `<option ${x.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
+      <select id="rstatus_${x.id}">${[['open',L('open — জয়েন চালু','open — join open')],['closed',L('closed — জয়েন বন্ধ (Close)','closed — join closed')],['live','live'],['completed','completed'],['cancelled',L('cancelled — ম্যাচ বাতিল, টাকা ফেরত','cancelled — match cancelled, fees refunded')]].map(([s,label]) => `<option value="${s}" ${x.status === s ? 'selected' : ''}>${label}</option>`).join('')}</select>
       <button class="btn small" onclick="adminUpdate(${x.id})">Save Room/Status</button>
+      <button class="btn small danger" onclick="adminDeleteMatch(${x.id})">🗑 ${L('ম্যাচ মুছুন','Delete Match')}</button>
+      <p class="muted">${L('Close করলে শুধু জয়েন বন্ধ হবে, ম্যাচ থাকবে। Cancel করলে জয়েন করা সবার এন্ট্রি ফি ফেরত যাবে, ম্যাচ থাকবে। Delete করলে ম্যাচ পুরোপুরি মুছে যাবে — যেন কখনো ছিলই না; জয়েন করা থাকলে আগে সবার এন্ট্রি ফি ওয়ালেটে ফেরত যাবে।','Close only stops joining, the match stays. Cancel refunds all entry fees, the match stays. Delete removes the match completely as if it never existed; joined players get their entry fees refunded first.')}</p>
       <table>${x.entries.map(e => `<tr><td>${esc(e.player_id)} @${esc(e.username)}<br><span class="muted">${e.team_size===4?'Squad':e.team_size===2?'Duo':'Solo'}: ${esc(String(e.game_names||'').split('\n').join(', '))} · ৳${e.entry_total||x.entry_fee}</span></td>
         <td><input id="pos_${x.id}_${e.user_id}" type="number" placeholder="Pos" value="${e.position || ''}" style="width:70px"></td>
         <td><input id="kill_${x.id}_${e.user_id}" type="number" placeholder="Kills" value="${e.kills || 0}" style="width:70px"></td></tr>`).join('')}</table>
@@ -346,10 +368,21 @@ async function adminPage() {
   ${isOwner ? `<div class="card"><h3>Audit Log</h3><table>${a.audit.slice(0, 30).map(x => `<tr><td>${esc(x.action)}</td><td>${esc(x.detail)}</td><td class="muted">${esc((x.created_at || '').slice(0, 16))}</td></tr>`).join('')}</table></div>` : ''}`;
 }
 async function refreshAdmin() { adminState = null; await load(false); render(); }
-async function adminCreate() { try { await api('/api/admin/tournament', { method: 'POST', body: { name: $('#a_name').value, mode: $('#a_mode').value,
+async function adminCreate() { if (!$('#a_start').value) return toastErr(L('ম্যাচ শুরুর তারিখ ও সময় সিলেক্ট করুন', 'Please select the match start date & time')); try { await api('/api/admin/tournament', { method: 'POST', body: { name: $('#a_name').value, mode: $('#a_mode').value,
   entryFee: $('#a_entry').value, slots: $('#a_slots').value, prize1: $('#a_p1').value, prize2: $('#a_p2').value, prize3: $('#a_p3').value,
   perKill: $('#a_kill').value, startsAt: $('#a_start').value, rules: $('#a_rules').value, map: ($('#a_map')||{}).value || 'Bermuda' } }); toast('✅'); refreshAdmin(); } catch (e) { toast(e.message); } }
-async function adminUpdate(id) { try { await api('/api/admin/tournament/update', { method: 'POST', body: { id, roomId: $('#room_' + id).value, roomPass: $('#rpass_' + id).value, status: $('#rstatus_' + id).value } }); toast('✅'); refreshAdmin(); } catch (e) { toast(e.message); } }
+async function adminUpdate(id) { try { await api('/api/admin/tournament/update', { method: 'POST', body: { id, startsAt: ($('#start_' + id) || {}).value || '', roomId: $('#room_' + id).value, roomPass: $('#rpass_' + id).value, status: $('#rstatus_' + id).value } }); toast('✅'); refreshAdmin(); } catch (e) { toast(e.message); } }
+async function adminDeleteMatch(id) {
+  const x = ((adminState && adminState.tournaments) || []).find(t => t.id === id);
+  const entries = x ? x.entries : [];
+  const refund = x && x.status !== 'cancelled' ? entries.reduce((s, e) => s + (e.entry_total > 0 ? e.entry_total : x.entry_fee * (e.team_size || 1)), 0) : 0;
+  const msg = L(`"${x ? x.name : id}" ম্যাচটি পুরোপুরি মুছে ফেলবেন?\n\nজয়েন করা প্লেয়ার: ${entries.length} জন${refund > 0 ? `\nমোট ৳${refund} এন্ট্রি ফি তাদের ওয়ালেটে ফেরত যাবে।` : ''}\nম্যাচটি এমনভাবে মুছে যাবে যেন কখনো ছিলই না। এই কাজ ফেরানো যাবে না।`,
+    `Delete match "${x ? x.name : id}" completely?\n\nJoined players: ${entries.length}${refund > 0 ? `\nTotal ৳${refund} entry fees will be refunded to their wallets.` : ''}\nThe match will be removed as if it never existed. This cannot be undone.`);
+  if (!confirm(msg)) return;
+  try { const r = await api('/api/admin/tournament/delete', { method: 'POST', body: { id } });
+    toastOk(L('ম্যাচ মুছে ফেলা হয়েছে', 'Match deleted') + (r.refunded > 0 ? L(` · ৳${r.refunded} ফেরত দেওয়া হয়েছে`, ` · ৳${r.refunded} refunded`) : ''));
+    refreshAdmin(); } catch (e) { toastErr(e.message); }
+}
 async function adminResults(tid, userIds) { try { await api('/api/admin/results', { method: 'POST', body: { tournamentId: tid,
   results: userIds.map(uid => ({ userId: uid, position: $('#pos_' + tid + '_' + uid).value, kills: $('#kill_' + tid + '_' + uid).value })) } }); toast('✅'); refreshAdmin(); } catch (e) { toast(e.message); } }
 async function reviewDep(id, action) { try { await api('/api/admin/review-deposit', { method: 'POST', body: { id, action } }); refreshAdmin(); } catch (e) { toast(e.message); } }
@@ -448,23 +481,17 @@ async function copyText(text, label) {
   showToast(L('সফল', 'Success'), (label || 'UID') + L(' কপি হয়েছে', ' copied to clipboard'), 'success');
 }
 /* --- Select Mode --- */
-const MODE_ART = {
-  'Solo BR':['#7c3aed','#2563eb','SOLO'], 'Duo BR':['#db2777','#7c3aed','DUO'], 'Pro League':['#f59e0b','#b45309','PRO'],
-  'Survival':['#059669','#065f46','SURVIVE'], 'CS 4 vs 4':['#2563eb','#06b6d4','4 VS 4'], 'Clash Squad':['#0891b2','#164e63','CLASH'],
-  'Lone Wolf':['#475569','#0f172a','1 VS 1'], 'CS Headshot':['#dc2626','#7f1d1d','HEADSHOT'], 'Lose 2 Win':['#9333ea','#581c87','LOSE 2 WIN'],
-  'Free Match':['#16a34a','#14532d','FREE'], 'BR Solo':['#7c3aed','#1e3a8a','BR SOLO'], 'BR Duo':['#db2777','#831843','BR DUO'],
-  'BR Squad':['#4f46e5','#312e81','SQUAD'], 'CS Solo':['#0284c7','#0c4a6e','CS SOLO'], 'CS Duo':['#0d9488','#134e4a','CS DUO'],
-  'CS Squad':['#2563eb','#1e3a8a','CS SQUAD'], 'Lone Wolf Solo':['#334155','#020617','LONE WOLF'], 'Last Win':['#ca8a04','#713f12','LAST WIN']
+/* Realistic battle-royale artwork per mode (original AI-generated, no copyrighted images) */
+const MODE_IMG = {
+  'Solo BR':'mode-solo-br.jpg', 'Duo BR':'mode-duo-br.jpg', 'Pro League':'mode-pro-league.jpg',
+  'Survival':'mode-survival.jpg', 'CS 4 vs 4':'mode-cs-4-vs-4.jpg', 'Clash Squad':'mode-clash-squad.jpg',
+  'Lone Wolf':'mode-lone-wolf.jpg', 'CS Headshot':'mode-cs-headshot.jpg', 'Lose 2 Win':'mode-lose-2-win.jpg',
+  'Free Match':'mode-free-match.jpg', 'BR Squad':'mode-br-squad.jpg', 'CS Solo':'mode-cs-solo.jpg',
+  'CS Duo':'mode-cs-duo.jpg', 'CS Squad':'mode-cs-squad.jpg', 'Last Win':'mode-last-win.jpg'
 };
 function modeArt(m) {
-  const [a, b, label] = MODE_ART[m] || ['#8B5CF6', '#2563EB', m.toUpperCase()];
-  return `<svg viewBox="0 0 400 200" class="modeSvg" aria-hidden="true"><defs><linearGradient id="g${label.replace(/[^A-Z0-9]/g,'')}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
-  <rect width="400" height="200" fill="url(#g${label.replace(/[^A-Z0-9]/g,'')})"/>
-  <circle cx="330" cy="35" r="70" fill="rgba(255,255,255,.14)"/><circle cx="55" cy="175" r="55" fill="rgba(0,0,0,.22)"/>
-  <path d="M0 165 L110 95 L190 145 L285 70 L400 135 L400 200 L0 200 Z" fill="rgba(0,0,0,.28)"/>
-  <circle cx="200" cy="82" r="34" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="5"/>
-  <circle cx="200" cy="82" r="7" fill="#fff"/><path d="M200 32v28M200 104v28M150 82h28M222 82h28" stroke="rgba(255,255,255,.85)" stroke-width="5" stroke-linecap="round"/>
-  <text x="200" y="172" text-anchor="middle" font-size="30" font-weight="900" fill="#fff" font-family="system-ui" letter-spacing="2">${label}</text></svg>`;
+  const img = MODE_IMG[m] || 'mode-solo-br.jpg';
+  return `<img class="modeSvg modeImg" src="/${img}" alt="${esc(m)}" loading="lazy">`;
 }
 function modesPage() {
   return `<div class="pageHead"><h2>🎮 ${L('মোড সিলেক্ট করুন', 'Select Mode')}</h2></div>
@@ -504,6 +531,7 @@ function profilePage() {
     <span>👥 <b>${me.referrals || 0}</b><small>REFERRALS</small></span>
     <span>🏆 <b>${Number(u.verifiedWinnings || 0).toFixed(0)}</b><small>WINNINGS</small></span></div></div>
   <div class="menuLabel">ACCOUNT</div>
+  ${menuRow('🔔', L('নোটিফিকেশন', 'Notifications') + (unreadCount() ? ' (' + unreadCount() + ')' : ''), 'notifications', unreadCount() ? String(unreadCount()) : '')}
   ${menuRow('👛', L('আমার ওয়ালেট', 'My Wallet'), 'wallet')}
   ${menuRow('⇄', L('সব স্টেটমেন্ট', 'All Statements'), 'statements')}
   ${cz().referEnabled === false ? '' : menuRow('🎁', L('রেফার ও আয়', 'Refer & Earn'), 'refer', 'NEW')}
@@ -872,8 +900,9 @@ function showPage(p) {
 
 async function load(rerender = true) {
   state = await api('/api/state'); bootDone();
-  if (IS_APP && token) { try { me = await api('/api/me'); } catch { me = null; token = ''; localStorage.removeItem('token'); } }
+  if (IS_APP && token) { try { me = await api('/api/me'); initPush(); } catch { me = null; token = ''; localStorage.removeItem('token'); } }
   else me = null;
+  if (me) startNotifPolling();
   if (rerender) render();
 }
 
@@ -889,7 +918,7 @@ async function render() {
     return;
   }
   $('#mainNav').innerHTML = navHtml(); $('#bottomNav').innerHTML = bottomNavHtml();
-  $('#userChip').innerHTML = me ? `<button class="chipBalance" onclick="showPage('wallet')">৳ ${Number(me.user.balance || 0).toFixed(2)}</button>` : '';
+  $('#userChip').innerHTML = me ? bellHtml() + `<button class="chipBalance" onclick="showPage('wallet')">৳ ${Number(me.user.balance || 0).toFixed(2)}</button>` : '';
   if (!state) { $('#app').innerHTML = loadingHtml(); return; }
   if (!me && !APP_PUBLIC_PAGES.includes(page)) page = 'login';
   if (page === 'home') page = 'modes';
@@ -918,6 +947,7 @@ async function render() {
   else if (page === 'gift' && me) html = giftPage();
   else if (page === 'refer' && me) html = referPage();
   else if (page === 'support' && me) html = supportPage();
+  else if (page === 'notifications' && me) html = notificationsPage();
   else if (page === 'profile' && me) html = profilePage();
   else if (page === 'admin' && me) html = await adminPage();
   else if (['rules','privacy','terms','help'].includes(page)) html = staticPage(page);
@@ -931,15 +961,53 @@ let showPrizePool = false, showParticipants = false, countdownTimer = null;
 
 function parseStart(v) {
   if (!v) return null;
-  let d = new Date(v);
-  if (!isNaN(d)) return d;
-  d = new Date(String(v).replace(' ', 'T'));
+  let str = String(v).trim().replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d));
+  if (!str) return null;
+  if (/[zZ]$|[+-]\d{2}:?\d{2}$/.test(str)) { const d = new Date(str); return isNaN(d) ? null : d; }
+  /* Naive date-time = Asia/Dhaka wall time (admin picker / legacy text) */
+  let m = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})[T ](\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?$/);
+  let y, mo, da, h, mi, sec, ap;
+  if (m) [, y, mo, da, h, mi, sec, ap] = m;
+  else if (m = str.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})[T ](\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?$/)) [, da, mo, y, h, mi, sec, ap] = m;
+  else {
+    const t = str.match(/^(\d{1,2}):(\d{2})\s*([AaPp][Mm])?$/);
+    if (!t) { const d = new Date(str); return isNaN(d) ? null : d; }
+    const nd = new Date(Date.now() + 6 * 3600e3);
+    y = nd.getUTCFullYear(); mo = nd.getUTCMonth() + 1; da = nd.getUTCDate(); h = t[1]; mi = t[2]; sec = 0; ap = t[3];
+    let d = dhakaDate(y, mo, da, h, mi, sec, ap);
+    if (d && d <= new Date()) d = new Date(d.getTime() + 86400e3);
+    return d;
+  }
+  return dhakaDate(y, mo, da, h, mi, sec, ap);
+}
+function dhakaDate(y, mo, da, h, mi, sec, ap) {
+  h = +h; mi = +mi; sec = +(sec || 0);
+  if (ap) { const pm = /pm/i.test(ap); if (pm && h < 12) h += 12; if (!pm && h === 12) h = 0; }
+  if (!(h >= 0 && h <= 23 && mi >= 0 && mi <= 59)) return null;
+  const d = new Date(Date.UTC(+y, +mo - 1, +da, h - 6, mi, sec));
   return isNaN(d) ? null : d;
+}
+function dhakaInputValue(v) {
+  const d = parseStart(v); if (!d) return '';
+  const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d);
+  const g = t => (p.find(x => x.type === t) || {}).value || '';
+  return `${g('year')}-${g('month')}-${g('day')}T${g('hour')}:${g('minute')}`;
+}
+function countdownHtml(v, status) {
+  const c = countdownParts(v);
+  if (!c) return '🕐 ' + L('শুরুর সময় শীঘ্রই জানানো হবে', 'Start time will be announced soon');
+  if (status === 'live' || c.started) return '<span class="playingDot"></span> ' + L('খেলা চলছে', 'PLAYING');
+  return `⏱ ${L('শুরু হতে বাকি', 'STARTS IN')}: <span class="cdBox">${c.h}h<small>HRS</small></span> : <span class="cdBox">${c.m}m<small>MIN</small></span> : <span class="cdBox">${c.sec}s<small>SEC</small></span>`;
+}
+function countdownText(v) {
+  const c = countdownParts(v);
+  if (!c) return '🕐 ' + L('শুরুর সময় শীঘ্রই জানানো হবে', 'Start time soon');
+  return c.started ? L('খেলা চলছে', 'PLAYING') : `⏱ ${L('শুরু হতে বাকি', 'STARTS IN')} ${c.h}h: ${c.m}m: ${c.sec}s`;
 }
 function fmtDate(v) {
   const d = parseStart(v);
   if (!d) return esc(v || '');
-  return d.toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return d.toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-GB', { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 function countdownParts(v) {
   const d = parseStart(v); if (!d) return null;
@@ -950,13 +1018,12 @@ function countdownParts(v) {
 function tickCountdowns() {
   document.querySelectorAll('[data-countdown]').forEach(el => {
     const c = countdownParts(el.dataset.countdown);
-    if (!c) return;
+    if (!c) { el.innerHTML = countdownHtml(el.dataset.countdown); return; }
     if (c.started) { el.innerHTML = '<span class="playingDot"></span> ' + L('খেলা চলছে', 'PLAYING'); return; }
     el.innerHTML = `⏱ ${L('শুরু হতে বাকি', 'STARTS IN')}: <span class="cdBox">${c.h}h<small>HRS</small></span> : <span class="cdBox">${c.m}m<small>MIN</small></span> : <span class="cdBox">${c.sec}s<small>SEC</small></span>`;
   });
   document.querySelectorAll('[data-countdown-text]').forEach(el => {
-    const c = countdownParts(el.dataset.countdownText);
-    if (c) el.textContent = c.started ? L('খেলা চলছে', 'PLAYING') : `⏱ ${c.h}h: ${c.m}m: ${c.sec}s`;
+    el.textContent = countdownText(el.dataset.countdownText);
   });
 }
 function startCountdownTicker() {
@@ -999,7 +1066,7 @@ function tournamentCard(x) {
         : `<button class="joinBtn closedBtn" onclick="openMatch(${x.id})">${x.status === 'completed' ? L('শেষ', 'ENDED') : L('বন্ধ', 'CLOSED')}</button>`}
     </div>
     ${joined ? roomBoxHtml(myEntry) : ''}
-    <div class="matchBottom" data-countdown="${esc(x.starts_at || '')}">${x.status === 'live' || started ? '<span class="playingDot"></span> ' + L('খেলা চলছে', 'PLAYING') : ''}</div>
+    <div class="matchBottom" data-countdown="${esc(x.starts_at || '')}">${countdownHtml(x.starts_at, x.status)}</div>
   </div>`;
 }
 
@@ -1090,7 +1157,7 @@ function matchDetailPage() {
       : `<p class="muted">${L('এখনো কেউ জয়েন করেনি।', 'No one has joined yet.')}</p>`}</div>` : ''}
   ${x.status === 'completed' ? resultCard(x) : ''}
   <div class="joinBar">
-    <div class="joinBarTop"><span data-countdown-text="${esc(x.starts_at || '')}"></span>
+    <div class="joinBarTop"><span data-countdown-text="${esc(x.starts_at || '')}">${countdownText(x.starts_at)}</span>
       <span>${need} ${L('টা স্লট খালি আছে', 'Spots available')}</span></div>
     ${joined ? `<button class="bigJoin joinedBig" disabled>✓ ${L('জয়েন করেছেন', 'JOINED')}</button>`
       : isOpen ? `<button class="bigJoin" onclick="openJoinSheet()">${L('জয়েন করুন', 'JOIN')}</button>`
@@ -1137,6 +1204,79 @@ async function confirmJoin(id) {
   } catch (e) { toastErr(e.message); }
 }
 function joinTournament(id) { openMatch(id); }
+
+
+/* ===== Notifications: bell, list, polling banner ===== */
+let lastNotifId = 0, notifPollTimer = null;
+function unreadCount() { return me ? Number(me.unreadNotifications || 0) : 0; }
+function bellHtml() {
+  if (!me) return '';
+  const n = unreadCount();
+  return `<button class="bellBtn" onclick="showPage('notifications')" title="${L('নোটিফিকেশন','Notifications')}">🔔${n ? `<span class="bellBadge">${n > 99 ? '99+' : n}</span>` : ''}</button>`;
+}
+function notifIcon(type) {
+  return { room:'🔑', deposit:'💰', withdraw:'💸', prize:'🏆', result:'📋', gift:'🎁', announcement:'📢', refund:'↩' }[type] || '🔔';
+}
+function notificationsPage() {
+  const list = (me && me.notifications) || [];
+  return `<div class="pageHead"><button class="backBtn" onclick="showPage('profile')">←</button><h2>🔔 ${L('নোটিফিকেশন','Notifications')}</h2>
+    ${unreadCount() ? `<button class="chip" onclick="markAllNotifsRead()">${L('সব পড়া হয়েছে','Mark all read')}</button>` : ''}</div>
+  <div class="notifList">${list.map(n => `<button class="notifRow ${n.is_read ? '' : 'unread'}" onclick="openNotification(${n.id}, ${n.tournament_id || 'null'})">
+    <span class="notifIcon">${notifIcon(n.type)}</span>
+    <span class="notifMain"><b>${esc(n.title)}</b><span>${esc(n.body || '')}</span>
+    <small>${esc((n.created_at || '').replace('T',' ').slice(0,16))}</small></span>
+    ${n.is_read ? '' : '<span class="notifDot"></span>'}</button>`).join('')
+    || `<p class="muted" style="text-align:center;padding:30px 0">${L('এখনো কোনো নোটিফিকেশন নেই','No notifications yet')}</p>`}</div>`;
+}
+async function markAllNotifsRead() {
+  try { await api('/api/notifications/read', { method:'POST', body:{} });
+    if (me) { me.unreadNotifications = 0; (me.notifications || []).forEach(n => n.is_read = 1); }
+    render(); } catch (e) { toastErr(e.message); }
+}
+async function openNotification(id, tournamentId) {
+  try { await api('/api/notifications/read', { method:'POST', body:{ id } }); } catch {}
+  if (me) { const n = (me.notifications || []).find(x => x.id === id);
+    if (n && !n.is_read) { n.is_read = 1; me.unreadNotifications = Math.max(0, unreadCount() - 1); } }
+  if (tournamentId && state && state.tournaments.some(x => x.id === tournamentId)) openMatch(tournamentId);
+  else render();
+}
+function showNotifBanner(n) {
+  showToast(n.title, n.body || '', 'success');
+  try {
+    if ('Notification' in window && Notification.permission === 'granted')
+      new Notification(n.title, { body: n.body || '', icon: '/icon.svg' });
+    else if ('Notification' in window && Notification.permission === 'default')
+      Notification.requestPermission().catch(() => {});
+  } catch {}
+  try { if (navigator.vibrate) navigator.vibrate(120); } catch {}
+}
+async function pollNotifications() {
+  if (!IS_APP || !token || !me) return;
+  try {
+    const r = await api('/api/notifications?since=' + lastNotifId);
+    const fresh = (r.notifications || []).filter(n => n.id > lastNotifId);
+    if (fresh.length) {
+      lastNotifId = Math.max(lastNotifId, ...fresh.map(n => n.id));
+      me.notifications = [...fresh, ...(me.notifications || [])].slice(0, 50);
+      me.unreadNotifications = r.unread;
+      fresh.slice().reverse().forEach((n, i) => setTimeout(() => showNotifBanner(n), i * 900));
+      if (fresh.some(n => n.type === 'room')) load(false).then(() => { if (page === 'notifications' || page === 'matchDetail' || page === 'tournaments') render(); else updateBellChip(); });
+      else updateBellChip();
+    } else if (typeof r.unread === 'number' && r.unread !== unreadCount()) {
+      me.unreadNotifications = r.unread; updateBellChip();
+    }
+  } catch {}
+}
+function updateBellChip() {
+  const chip = $('#userChip');
+  if (chip && me) chip.innerHTML = bellHtml() + `<button class="chipBalance" onclick="showPage('wallet')">৳ ${Number(me.user.balance || 0).toFixed(2)}</button>`;
+}
+function startNotifPolling() {
+  if (notifPollTimer) clearInterval(notifPollTimer);
+  if (me && me.notifications && me.notifications.length)
+    lastNotifId = Math.max(lastNotifId, ...me.notifications.map(n => n.id));
+  notifPollTimer = setInterval(pollNotifications, 12000);
+}
 
 /* start live countdown after every render */
 const _renderV3 = render;

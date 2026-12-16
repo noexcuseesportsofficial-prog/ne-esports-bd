@@ -76,6 +76,39 @@ async function getSupport() {
   const m = {}; for (const r of rows) m[r.key] = r.value;
   return { label: m.support_label || '', url: m.support_url || '' };
 }
+
+/* Match start time: always store ISO instant. Admin input is Asia/Dhaka wall time
+   (datetime-local "2026-12-20T20:00", legacy text "2026-12-20 8:00 PM", "20/12/2026 8:00 PM"). */
+function normalizeStart(v) {
+  if (!v) return null;
+  let str = String(v).trim().replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d));
+  if (!str) return null;
+  if (/[zZ]$|[+-]\d{2}:?\d{2}$/.test(str)) { const d = new Date(str); return isNaN(d) ? null : d.toISOString(); }
+  let m = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})[T ](\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?$/)
+       || str.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})[T ](\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?$/);
+  let y, mo, da, h, mi, sec, ap;
+  if (m && m[1].length === 4) [, y, mo, da, h, mi, sec, ap] = m;
+  else if (m) [, da, mo, y, h, mi, sec, ap] = m;
+  else {
+    const t = str.match(/^(\d{1,2}):(\d{2})\s*([AaPp][Mm])?$/);
+    if (!t) { const d = new Date(str); return isNaN(d) ? null : d.toISOString(); }
+    const nowDhaka = new Date(Date.now() + 6 * 3600e3);
+    y = nowDhaka.getUTCFullYear(); mo = nowDhaka.getUTCMonth() + 1; da = nowDhaka.getUTCDate();
+    h = t[1]; mi = t[2]; sec = 0; ap = t[3];
+    let iso = dhakaIso(y, mo, da, h, mi, sec, ap);
+    if (iso && new Date(iso) <= new Date()) iso = new Date(new Date(iso).getTime() + 86400e3).toISOString();
+    return iso;
+  }
+  return dhakaIso(y, mo, da, h, mi, sec, ap);
+}
+function dhakaIso(y, mo, da, h, mi, sec, ap) {
+  h = +h; mi = +mi; sec = +(sec || 0);
+  if (ap) { const pm = /pm/i.test(ap); if (pm && h < 12) h += 12; if (!pm && h === 12) h = 0; }
+  if (!(h >= 0 && h <= 23 && mi >= 0 && mi <= 59)) return null;
+  const d = new Date(Date.UTC(+y, +mo - 1, +da, h - 6, mi, sec));
+  return isNaN(d) ? null : d.toISOString();
+}
+
 const LEVELS = [[0,'Rookie'],[100,'Fighter'],[300,'Elite'],[700,'Pro'],[1500,'Master'],[3000,'Legend'],[6000,'Mythic']];
 
 /* ---------------- DB layer (Postgres in prod, SQLite locally) ---------------- */
@@ -125,7 +158,9 @@ async function initDb() {
     `CREATE TABLE IF NOT EXISTS tickets (id ${ID}, user_id INTEGER, kind TEXT, message TEXT, reply TEXT DEFAULT '',
       status TEXT DEFAULT 'open', created_at TEXT)`,
     `CREATE TABLE IF NOT EXISTS audit (id ${ID}, actor_id INTEGER, action TEXT, detail TEXT DEFAULT '', created_at TEXT)`,
-    `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)`
+    `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)`,
+    `CREATE TABLE IF NOT EXISTS notifications (id ${ID}, user_id INTEGER, type TEXT, title TEXT, body TEXT DEFAULT '', tournament_id INTEGER, is_read INTEGER DEFAULT 0, created_at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS push_tokens (id ${ID}, user_id INTEGER, token TEXT, platform TEXT DEFAULT 'android', created_at TEXT, updated_at TEXT)`
   ];
   for (const s of stmts) await q(s);
   // Additive migrations (safe on existing Neon DB)
@@ -157,6 +192,61 @@ const now = () => new Date().toISOString();
 async function audit(actor, action, detail = '') { try { await q('INSERT INTO audit(actor_id,action,detail,created_at) VALUES(?,?,?,?)', [actor || null, action, String(detail).slice(0, 500), now()]); } catch {} }
 async function ledger(userId, type, amount, status, ref = '', note = '') {
   await q('INSERT INTO transactions(user_id,type,amount,status,ref,note,created_at) VALUES(?,?,?,?,?,?,?)', [userId, type, amount, status, ref, note, now()]);
+}
+/* In-app notifications (bell + unread count; app polls & shows banner) */
+/* FCM push (app closed). Configure ONE of:
+   FCM_SERVICE_ACCOUNT_JSON = full service-account JSON (recommended, HTTP v1)
+   FCM_SERVER_KEY = legacy server key (if still available)
+   If neither set, push is skipped silently; in-app notifications still work. */
+let fcmAccessToken = null, fcmTokenExpiry = 0;
+async function fcmV1Token(sa) {
+  if (fcmAccessToken && Date.now() < fcmTokenExpiry - 60000) return fcmAccessToken;
+  const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const iat = Math.floor(Date.now() / 1000);
+  const unsigned = b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat, exp: iat + 3600 });
+  const sig = crypto.createSign('RSA-SHA256').update(unsigned).sign(sa.private_key, 'base64url');
+  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: unsigned + '.' + sig }) });
+  const j = await r.json();
+  if (!j.access_token) throw new Error('FCM auth failed');
+  fcmAccessToken = j.access_token; fcmTokenExpiry = Date.now() + (j.expires_in || 3600) * 1000;
+  return fcmAccessToken;
+}
+async function sendPush(userId, title, body, tournamentId) {
+  try {
+    const saRaw = process.env.FCM_SERVICE_ACCOUNT_JSON, legacyKey = process.env.FCM_SERVER_KEY;
+    if (!saRaw && !legacyKey) return { skipped: true };
+    const tokens = await q('SELECT token FROM push_tokens WHERE user_id=?', [userId]);
+    if (!tokens.length) return { skipped: true };
+    const data = { title: String(title), body: String(body || ''), tournamentId: tournamentId ? String(tournamentId) : '', url: 'https://ne-esports-bd.onrender.com/' };
+    for (const { token } of tokens) {
+      let r;
+      if (saRaw) {
+        const sa = JSON.parse(saRaw);
+        const at = await fcmV1Token(sa);
+        r = await fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, { method: 'POST',
+          headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: { token, notification: { title: data.title, body: data.body }, data,
+            android: { priority: 'HIGH', notification: { channel_id: 'ne_esports', sound: 'default' } } } }) });
+      } else {
+        r = await fetch('https://fcm.googleapis.com/fcm/send', { method: 'POST',
+          headers: { Authorization: 'key=' + legacyKey, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to: token, priority: 'high', notification: { title: data.title, body: data.body, sound: 'default', android_channel_id: 'ne_esports' }, data }) });
+      }
+      if (r.status === 404 || r.status === 400) { try { await q('DELETE FROM push_tokens WHERE token=?', [token]); } catch {} }
+    }
+    return { sent: tokens.length };
+  } catch (e) { console.error('push', e.message); return { error: e.message }; }
+}
+async function notify(userId, type, title, body = '', tournamentId = null) {
+  try { await q('INSERT INTO notifications(user_id,type,title,body,tournament_id,created_at) VALUES(?,?,?,?,?,?)',
+    [userId, type, String(title).slice(0, 200), String(body).slice(0, 500), tournamentId, now()]); } catch (e) { console.error('notify', e.message); }
+  sendPush(userId, title, body, tournamentId); // fire-and-forget, never blocks
+}
+async function notifyJoined(t, type, title, body) {
+  const rows = await q('SELECT user_id FROM entries WHERE tournament_id=?', [t.id]);
+  for (const r of rows) await notify(r.user_id, type, title, body, t.id);
+  return rows.length;
 }
 
 /* ---------------- helpers ---------------- */
@@ -271,6 +361,7 @@ const wrap = fn => (req, res) => fn(req, res).catch(e => { console.error(e); res
 app.get('/api/state', wrap(async (req, res) => {
   const tournaments = await q('SELECT * FROM tournaments ORDER BY id DESC LIMIT 50');
   for (const t of tournaments) {
+    t.starts_at = normalizeStart(t.starts_at) || t.starts_at || '';
     const c = await one('SELECT COALESCE(SUM(COALESCE(team_size,1)),0) AS c FROM entries WHERE tournament_id=?', [t.id]);
     t.joined = Number(c.c); delete t.room_id; delete t.room_pass;
     const parts = await q(`SELECT e.game_names, e.team_size, e.position, e.kills, e.paid, u.username
@@ -423,11 +514,32 @@ app.get('/api/me', auth, wrap(async (req, res) => {
   res.json({ user: publicUser(u), globalRank: u.verified_winnings > 0 ? Number(rankRow.c) + 1 : null,
     weeklyEarnings: Number(myWeekly.s), weeklyMatches: Number(myWeeklyMatches.c), monthlyMatches: Number(myMonthlyMatches.c),
     monthlyEarnings: Number(myMonthly.s), referrals: Number(refCount.c), referralEarned: Number(refEarned.s),
-    achievements: achievements(u), transactions, myEntries, deposits, withdrawals });
+    achievements: achievements(u), transactions, myEntries, deposits, withdrawals,
+    notifications: await q('SELECT * FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 50', [u.id]),
+    unreadNotifications: Number((await one('SELECT COUNT(*) AS c FROM notifications WHERE user_id=? AND is_read=0', [u.id])).c) });
 }));
 app.post('/api/profile', auth, wrap(async (req, res) => {
   const { name, phone, ffUid } = req.body || {};
   await q('UPDATE users SET name=?, phone=?, ff_uid=? WHERE id=?', [name || req.user.name, phone || req.user.phone, ffUid ?? req.user.ff_uid, req.user.id]);
+  res.json({ ok: true });
+}));
+app.get('/api/notifications', auth, wrap(async (req, res) => {
+  const since = Number(req.query.since) || 0;
+  const rows = await q('SELECT * FROM notifications WHERE user_id=? AND id>? ORDER BY id DESC LIMIT 50', [req.user.id, since]);
+  const unread = await one('SELECT COUNT(*) AS c FROM notifications WHERE user_id=? AND is_read=0', [req.user.id]);
+  res.json({ notifications: rows, unread: Number(unread.c) });
+}));
+app.post('/api/push-token', auth, wrap(async (req, res) => {
+  const token = String((req.body || {}).token || '').trim();
+  if (!token || token.length < 20) return res.status(400).json({ error: 'Invalid push token' });
+  const existing = await one('SELECT * FROM push_tokens WHERE token=?', [token]);
+  if (existing) await q('UPDATE push_tokens SET user_id=?, updated_at=? WHERE id=?', [req.user.id, now(), existing.id]);
+  else await q('INSERT INTO push_tokens(user_id,token,platform,created_at,updated_at) VALUES(?,?,?,?,?)', [req.user.id, token, String(req.body.platform || 'android'), now(), now()]);
+  res.json({ ok: true, pushConfigured: !!(process.env.FCM_SERVICE_ACCOUNT_JSON || process.env.FCM_SERVER_KEY) });
+}));
+app.post('/api/notifications/read', auth, wrap(async (req, res) => {
+  if (req.body && req.body.id) await q('UPDATE notifications SET is_read=1 WHERE user_id=? AND id=?', [req.user.id, Number(req.body.id)]);
+  else await q('UPDATE notifications SET is_read=1 WHERE user_id=? AND is_read=0', [req.user.id]);
   res.json({ ok: true });
 }));
 app.post('/api/join', auth, wrap(async (req, res) => {
@@ -519,6 +631,7 @@ app.post('/api/gift', auth, wrap(async (req, res) => {
   await q('UPDATE users SET balance=balance+?, winning_balance=COALESCE(winning_balance,0)+? WHERE id=?', [amt, amt, recipient.id]);
   await ledger(req.user.id, 'gift_out', -amt, 'completed', recipient.player_id, 'Gift to @' + recipient.username);
   await ledger(recipient.id, 'gift_in', amt, 'completed', req.user.player_id, 'Gift from @' + req.user.username);
+  await notify(recipient.id, 'gift', '🎁 গিফট পেয়েছেন / Gift received', '@' + req.user.username + ' আপনাকে ৳' + amt + ' গিফট পাঠিয়েছেন / sent you ৳' + amt);
   await audit(req.user.id, 'gift', recipient.player_id + ' ' + amt);
   res.json({ ok: true, to: recipient.player_id });
 }));
@@ -533,6 +646,7 @@ app.get('/api/admin/state', auth, adminOnly, wrap(async (req, res) => {
   const players = await q('SELECT id,player_id,name,username,email,phone,ff_uid,role,status,verified,balance,verified_winnings,xp,matches,kills,wins,created_at FROM users ORDER BY id');
   const tournaments = await q('SELECT * FROM tournaments ORDER BY id DESC');
   for (const t of tournaments) {
+    t.starts_at = normalizeStart(t.starts_at) || t.starts_at || '';
     t.entries = await q(`SELECT e.*, u.username, u.player_id FROM entries e JOIN users u ON u.id=e.user_id WHERE e.tournament_id=?`, [t.id]);
   }
   res.json({ players, tournaments,
@@ -549,10 +663,12 @@ app.post('/api/admin/tournament', auth, adminOnly, wrap(async (req, res) => {
   const b = req.body || {};
   b.mode = canonicalMode(b.mode);
   if (!MODES.includes(b.mode)) throw new Error('Invalid mode');
+  const startsAt = normalizeStart(b.startsAt);
+  if (!startsAt) throw new Error('ম্যাচ শুরুর তারিখ ও সময় সিলেক্ট করুন / Please select the match start date & time');
   const rows = await q(`INSERT INTO tournaments(name,mode,entry_fee,prize1,prize2,prize3,per_kill,special,slots,starts_at,deadline,rules,status,created_at,map)
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id`,
     [b.name || b.mode + ' Tournament', b.mode, +b.entryFee || 0, +b.prize1 || 0, +b.prize2 || 0, +b.prize3 || 0,
-     +b.perKill || 0, +b.special || 0, +b.slots || 48, b.startsAt || '', b.deadline || '', b.rules || '', b.status || 'open', now(),
+     +b.perKill || 0, +b.special || 0, +b.slots || 48, startsAt, b.deadline || '', b.rules || '', b.status || 'open', now(),
      String(b.map || 'Bermuda').slice(0, 40)]);
   await audit(req.user.id, 'create_tournament', rows[0].id);
   res.json({ ok: true, id: rows[0].id });
@@ -560,14 +676,52 @@ app.post('/api/admin/tournament', auth, adminOnly, wrap(async (req, res) => {
 app.post('/api/admin/tournament/update', auth, adminOnly, wrap(async (req, res) => {
   const b = req.body || {}; const t = await one('SELECT * FROM tournaments WHERE id=?', [Number(b.id)]);
   if (!t) throw new Error('Not found');
-  await q('UPDATE tournaments SET room_id=?, room_pass=?, status=? WHERE id=?',
-    [b.roomId ?? t.room_id, b.roomPass ?? t.room_pass, b.status || t.status, t.id]);
+  let startsAt = t.starts_at;
+  if (b.startsAt !== undefined && String(b.startsAt).trim() !== '') {
+    startsAt = normalizeStart(b.startsAt);
+    if (!startsAt) throw new Error('ম্যাচ শুরুর তারিখ ও সময় ঠিকমতো সিলেক্ট করুন / Please select a valid match start date & time');
+  }
+  const newRoomId = b.roomId ?? t.room_id, newRoomPass = b.roomPass ?? t.room_pass;
+  await q('UPDATE tournaments SET room_id=?, room_pass=?, status=?, starts_at=? WHERE id=?',
+    [newRoomId, newRoomPass, b.status || t.status, startsAt, t.id]);
+  if (newRoomId && (String(newRoomId) !== String(t.room_id || '') || String(newRoomPass || '') !== String(t.room_pass || '')))
+    await notifyJoined(t, 'room', '🔑 রুম আইডি ও পাসওয়ার্ড দেওয়া হয়েছে / Room ID & password given',
+      t.name + ' — ম্যাচে ঢুকে রুম আইডি ও পাসওয়ার্ড দেখুন / Open the match to see room ID & password');
   if ((b.status || '') === 'cancelled' && t.status !== 'cancelled') {
     const entries = await q('SELECT * FROM entries WHERE tournament_id=?', [t.id]);
-    for (const e of entries) { const amt = e.entry_total || t.entry_fee; await q('UPDATE users SET balance=balance+? WHERE id=?', [amt, e.user_id]); await ledger(e.user_id, 'refund', amt, 'completed', t.name); }
+    for (const e of entries) { const amt = e.entry_total > 0 ? e.entry_total : t.entry_fee * (e.team_size || 1); if (amt > 0) { await q('UPDATE users SET balance=balance+? WHERE id=?', [amt, e.user_id]); await ledger(e.user_id, 'refund', amt, 'completed', t.name); await notify(e.user_id, 'refund', '↩ ম্যাচ বাতিল, টাকা ফেরত / Match cancelled, refunded', t.name + ' · ৳' + amt, t.id); } }
   }
   await audit(req.user.id, 'update_tournament', t.id);
   res.json({ ok: true });
+}));
+app.post('/api/admin/tournament/delete', auth, adminOnly, wrap(async (req, res) => {
+  const t = await one('SELECT * FROM tournaments WHERE id=?', [Number((req.body || {}).id)]);
+  if (!t) throw new Error('Match not found / ম্যাচ পাওয়া যায়নি');
+  const entries = await q('SELECT * FROM entries WHERE tournament_id=?', [t.id]);
+  const alreadyRefunded = t.status === 'cancelled'; // cancel already refunded entry fees
+  let refunded = 0;
+  for (const e of entries) {
+    const amt = e.entry_total > 0 ? e.entry_total : t.entry_fee * (e.team_size || 1);
+    if (!alreadyRefunded && amt > 0) {
+      await q('UPDATE users SET balance=balance+? WHERE id=?', [amt, e.user_id]);
+      await ledger(e.user_id, 'refund', amt, 'completed', t.name, 'Match deleted by admin — entry fee refunded / ম্যাচ মুছে ফেলা হয়েছে, এন্ট্রি ফি ফেরত');
+      refunded += amt;
+    }
+    // Reverse referral commission tied to this entry (match as if never existed)
+    const refKey = 'referral-entry:' + t.id + ':' + e.user_id;
+    const comm = await one("SELECT * FROM transactions WHERE type='referral' AND ref=? AND amount>0", [refKey]);
+    if (comm && !await one("SELECT id FROM transactions WHERE type='referral' AND ref=?", [refKey + ':reversed'])) {
+      await q('UPDATE users SET balance=balance-?, winning_balance=COALESCE(winning_balance,0)-? WHERE id=?', [comm.amount, comm.amount, comm.user_id]);
+      const ru = await one('SELECT balance,winning_balance FROM users WHERE id=?', [comm.user_id]);
+      if (ru && ((ru.winning_balance || 0) < 0 || ru.winning_balance > ru.balance))
+        await q('UPDATE users SET winning_balance=? WHERE id=?', [Math.max(0, Math.min(ru.balance, ru.winning_balance || 0)), comm.user_id]);
+      await ledger(comm.user_id, 'referral', -comm.amount, 'completed', refKey + ':reversed', 'Referral commission reversed — match deleted');
+    }
+  }
+  await q('DELETE FROM entries WHERE tournament_id=?', [t.id]);
+  await q('DELETE FROM tournaments WHERE id=?', [t.id]);
+  await audit(req.user.id, 'delete_tournament', t.id + ' ' + t.name + ' entries=' + entries.length + ' refunded=' + refunded);
+  res.json({ ok: true, deleted: t.id, entries: entries.length, refunded });
 }));
 app.post('/api/admin/results', auth, adminOnly, wrap(async (req, res) => {
   const t = await one('SELECT * FROM tournaments WHERE id=?', [Number(req.body.tournamentId)]);
@@ -590,6 +744,10 @@ app.post('/api/admin/results', auth, adminOnly, wrap(async (req, res) => {
     await q('UPDATE entries SET position=?, kills=?, headshots=?, paid=?, xp_given=1 WHERE id=?', [pos, kills, hs, total, e.id]);
     await q('UPDATE users SET xp=xp+?, matches=matches+?, kills=kills+?, wins=wins+? WHERE id=?',
       [xpGain, e.xp_given ? 0 : 1, e.xp_given ? 0 : kills, (!e.xp_given && pos === 1) ? 1 : 0, e.user_id]);
+    if (!e.xp_given || delta !== 0)
+      await notify(e.user_id, total > 0 ? 'prize' : 'result',
+        total > 0 ? '🏆 প্রাইজ পেয়েছেন / Prize received' : '📋 ম্যাচের রেজাল্ট / Match result',
+        t.name + (pos ? ' · #' + pos : '') + ' · ' + kills + ' kills' + (total > 0 ? ' · ৳' + total : ''), t.id);
   }
   await q("UPDATE tournaments SET status='completed' WHERE id=?", [t.id]);
   await audit(req.user.id, 'results', t.id);
@@ -602,6 +760,8 @@ app.post('/api/admin/review-deposit', auth, adminOnly, wrap(async (req, res) => 
   await q('UPDATE deposits SET status=?, note=? WHERE id=?', [ok ? 'approved' : 'rejected', req.body.note || '', d.id]);
   if (ok) { await q('UPDATE users SET balance=balance+? WHERE id=?', [d.amount, d.user_id]); }
   await ledger(d.user_id, 'deposit', ok ? d.amount : 0, ok ? 'completed' : 'rejected', d.trxid);
+  await notify(d.user_id, 'deposit', ok ? '✅ ডিপোজিট সফল / Deposit approved' : '❌ ডিপোজিট বাতিল / Deposit rejected',
+    '৳' + d.amount + ' · ' + d.method + (req.body.note ? ' · ' + req.body.note : ''));
   await audit(req.user.id, 'deposit_' + (ok ? 'approve' : 'reject'), d.id);
   res.json({ ok: true });
 }));
@@ -612,6 +772,8 @@ app.post('/api/admin/review-withdraw', auth, adminOnly, wrap(async (req, res) =>
   await q('UPDATE withdrawals SET status=?, note=? WHERE id=?', [ok ? 'paid' : 'rejected', req.body.note || '', w.id]);
   if (!ok) await q('UPDATE users SET balance=balance+?, winning_balance=COALESCE(winning_balance,0)+? WHERE id=?', [w.amount, w.amount, w.user_id]);
   await ledger(w.user_id, 'withdrawal', ok ? -w.amount : w.amount, ok ? 'completed' : 'refunded', w.number);
+  await notify(w.user_id, 'withdraw', ok ? '✅ উত্তোলন সম্পন্ন / Withdrawal paid' : '❌ উত্তোলন বাতিল / Withdrawal rejected',
+    '৳' + w.amount + ' · ' + w.method + (ok ? '' : ' · টাকা ওয়ালেটে ফেরত / refunded to wallet') + (req.body.note ? ' · ' + req.body.note : ''));
   await audit(req.user.id, 'withdraw_' + (ok ? 'paid' : 'reject'), w.id);
   res.json({ ok: true });
 }));
@@ -658,7 +820,9 @@ app.post('/api/admin/support', auth, adminOnly, wrap(async (req, res) => {
 }));
 app.post('/api/admin/announcement', auth, adminOnly, wrap(async (req, res) => {
   await q('INSERT INTO announcements(title,body,active,created_at) VALUES(?,?,1,?)', [req.body.title, req.body.body, now()]);
-  res.json({ ok: true });
+  const all = await q('SELECT id FROM users');
+  for (const u of all) await notify(u.id, 'announcement', '📢 ' + String(req.body.title || 'ঘোষণা / Announcement'), String(req.body.body || ''));
+  res.json({ ok: true, notified: all.length });
 }));
 app.post('/api/admin/role', auth, ownerOnly, wrap(async (req, res) => {
   const target = await one('SELECT * FROM users WHERE player_id=? OR username_lc=?',

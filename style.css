@@ -42,7 +42,9 @@ details{background:#101128;border:1px solid #26264a;border-radius:14px;padding:1
 .modeGrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
 .modeCard{background:#1b1c2e;border:1px solid #34355e;border-radius:18px;overflow:hidden;padding:0;cursor:pointer;color:#fff;text-align:center;transition:transform .15s,box-shadow .15s}
 .modeCard:hover{transform:translateY(-3px);box-shadow:0 10px 26px rgba(37,99,235,.35)}
-.modeSvg{width:100%;display:block;aspect-ratio:2/1}
+.modeSvg{width:100%;display:block;aspect-ratio:400/260;background:#111827}
+.matchThumb .modeSvg{border-radius:12px}
+.matchHero>.modeSvg{border-radius:20px 20px 0 0}
 .modeName{font-weight:900;padding:12px 6px 2px;letter-spacing:.5px}
 .modeCount{color:#a7abcf;font-size:13px;padding-bottom:14px}
 .profileHead{display:flex;gap:16px;align-items:center;margin:8px 0 16px;flex-wrap:wrap}
@@ -266,3 +268,18 @@ details{background:#101128;border:1px solid #26264a;border-radius:14px;padding:1
 .bootSpin{width:46px;height:46px;margin:26px auto 6px;border-radius:50%;border:5px solid rgba(99,102,241,.25);border-top-color:#06D6E9;border-right-color:#8B5CF6;animation:bootRot .8s linear infinite}
 @keyframes bootRot{to{transform:rotate(360deg)}}
 @keyframes bootPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+
+/* Realistic mode artwork + notifications */
+.modeImg{object-fit:cover;width:100%}
+.matchThumb .modeImg{height:100%}
+.matchHero>.modeImg{object-fit:cover}
+.bellBtn{position:relative;background:#1b1c2e;border:1px solid #34355e;color:#fff;border-radius:999px;width:42px;height:42px;font-size:19px;cursor:pointer;margin-right:8px;vertical-align:middle}
+.bellBadge{position:absolute;top:-6px;right:-6px;background:#dc2626;color:#fff;font-size:11px;font-weight:900;min-width:20px;height:20px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;padding:0 5px;border:2px solid #070812}
+.notifList{display:flex;flex-direction:column;gap:10px;margin:14px 0}
+.notifRow{display:flex;gap:12px;align-items:flex-start;text-align:left;background:#14152a;border:1px solid #2c2c5e;border-radius:16px;padding:14px;color:#fff;cursor:pointer;width:100%}
+.notifRow.unread{border-color:#2563eb;background:#16204a;box-shadow:0 0 0 1px rgba(37,99,235,.35)}
+.notifIcon{font-size:24px;flex:none}
+.notifMain{display:flex;flex-direction:column;gap:3px;flex:1}
+.notifMain span{color:#c7cbe8;font-size:14px;line-height:1.45}
+.notifMain small{color:#8b90b8}
+.notifDot{width:10px;height:10px;border-radius:50%;background:#06D6E9;flex:none;margin-top:6px}
