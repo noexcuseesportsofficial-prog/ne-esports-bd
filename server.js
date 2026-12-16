@@ -859,6 +859,8 @@ app.post('/api/admin/test-email', auth, ownerOnly, wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+/* Dedicated Admin Panel link (login + Owner/Admin role enforced in app + API) */
+app.get(['/admin', '/admin/'], (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 initDb().then(() => app.listen(PORT, () => console.log('NE ESPORTS BD running on port ' + PORT + (pgPool ? ' (Postgres)' : ' (local SQLite)'))))
   .catch(e => { console.error('DB init failed', e); process.exit(1); });

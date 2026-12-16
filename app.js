@@ -206,7 +206,7 @@ async function doVerify() {
       page = 'login'; render(); toast('✅'); return;
     }
     const r = await api('/api/verify-otp', { method: 'POST', body: { userId: otpCtx.userId, purpose: otpCtx.purpose, code: $('#f_code').value } });
-    token = r.token; localStorage.setItem('token', token); await load(); page = 'modes'; render();
+    token = r.token; localStorage.setItem('token', token); await load(false); page = (typeof ADMIN_ROUTE !== 'undefined' && ADMIN_ROUTE) ? 'admin' : 'modes'; render();
   } catch (e) { toast(e.message); }
 }
 async function doResend() {
@@ -766,7 +766,7 @@ async function doVerify() {
       page = 'login'; render(); toastOk(L('পাসওয়ার্ড বদলানো হয়েছে', 'Password changed')); return;
     }
     const r = await api('/api/verify-otp', { method: 'POST', body: { userId: otpCtx.userId, purpose: otpCtx.purpose, code: $('#f_code').value } });
-    token = r.token; localStorage.setItem('token', token); await load(); page = 'modes'; render();
+    token = r.token; localStorage.setItem('token', token); await load(false); page = (typeof ADMIN_ROUTE !== 'undefined' && ADMIN_ROUTE) ? 'admin' : 'modes'; render();
     toastOk(L('লগইন সফল, স্বাগতম!', 'Login successful, welcome!'));
   } catch (e) { toastErr(e.message); }
 }
@@ -823,6 +823,21 @@ async function render() {
    The APK WebView sends User-Agent suffix "NEESPORTSBD-APP/1.0".
    Normal browsers never get login/register/tournament/wallet UI. */
 const IS_APP = /NEESPORTSBD-APP/.test(navigator.userAgent || '');
+/* Dedicated Admin Panel link: /admin (also #admin deep link in app).
+   Not linked anywhere on the public website/player UI. */
+const ADMIN_ROUTE = /^\/admin\/?$/.test(location.pathname || '') || location.hash === '#admin';
+const isAdminRole = () => !!(me && (me.user.role === 'admin' || me.user.role === 'owner'));
+function adminBlockedHtml() {
+  return `<section class="hero" style="margin-top:40px"><div style="font-size:54px">🔒</div>
+    <h1>${L('অ্যাডমিন প্যানেল', 'Admin Panel')}</h1>
+    <p>${L('এই পেজটি শুধু Owner/Admin-এর জন্য। আপনার অ্যাকাউন্টে অ্যাডমিন অনুমতি নেই।', 'This page is for Owner/Admin only. Your account does not have admin permission.')}</p>
+    <button class="btn ghost" onclick="doLogout()">${t('logout')}</button></section>`;
+}
+function adminLoginHtml() {
+  return `<section style="max-width:520px;margin:24px auto 0;text-align:center">
+    <div style="font-size:44px">🛡</div><h1 style="margin:6px 0">${L('অ্যাডমিন প্যানেল', 'Admin Panel')}</h1>
+    <p class="muted">${L('শুধু Owner/Admin লগইন করতে পারবেন।', 'Owner/Admin login only.')}</p></section>` + authPage('login');
+}
 const LANDING_PAGES = ['home', 'rules', 'privacy', 'terms', 'help'];
 const APP_PUBLIC_PAGES = ['login', 'register', 'otp', 'rules', 'privacy', 'terms', 'help'];
 
@@ -892,7 +907,8 @@ function homePage() {
 }
 
 function showPage(p) {
-  if (!IS_APP) page = LANDING_PAGES.includes(p) ? p : 'home';
+  if (ADMIN_ROUTE) page = ['login','otp','admin'].includes(p) ? p : 'admin';
+  else if (!IS_APP) page = LANDING_PAGES.includes(p) ? p : 'home';
   else if (!me && !APP_PUBLIC_PAGES.includes(p)) page = 'login';
   else page = (p === 'home' ? 'modes' : p);
   render(); window.scrollTo(0, 0);
@@ -900,8 +916,9 @@ function showPage(p) {
 
 async function load(rerender = true) {
   state = await api('/api/state'); bootDone();
-  if (IS_APP && token) { try { me = await api('/api/me'); initPush(); } catch { me = null; token = ''; localStorage.removeItem('token'); } }
+  if ((IS_APP || ADMIN_ROUTE) && token) { try { me = await api('/api/me'); initPush(); } catch { me = null; token = ''; localStorage.removeItem('token'); } }
   else me = null;
+  if (ADMIN_ROUTE && page === 'home') page = 'admin';
   if (me) startNotifPolling();
   if (rerender) render();
 }
@@ -912,8 +929,16 @@ async function render() {
   document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
   if (!IS_APP) {
     $('#mainNav').innerHTML = ''; $('#bottomNav').innerHTML = ''; $('#userChip').innerHTML = '';
-    if (!LANDING_PAGES.includes(page)) page = 'home';
     if (!state) { $('#app').innerHTML = loadingHtml(); return; }
+    if (ADMIN_ROUTE) {
+      if (!me) { $('#app').innerHTML = page === 'otp' ? otpPage() : adminLoginHtml(); return; }
+      if (!isAdminRole()) { $('#app').innerHTML = adminBlockedHtml(); return; }
+      $('#mainNav').innerHTML = `<button class="on" onclick="showPage('admin')">${t('admin')}</button>`;
+      $('#userChip').innerHTML = `<button class="chipBalance" onclick="doLogout()">${t('logout')}</button>`;
+      $('#app').innerHTML = await adminPage();
+      return;
+    }
+    if (!LANDING_PAGES.includes(page)) page = 'home';
     $('#app').innerHTML = page === 'home' ? landingPage() : staticPage(page);
     return;
   }
@@ -926,7 +951,10 @@ async function render() {
   if (page === 'refer' && cz().referEnabled === false) page = 'profile';
   if (page === 'gift' && cz().giftEnabled === false) page = 'wallet';
   const isAdminUser = me && (me.user.role === 'admin' || me.user.role === 'owner');
-  if (cz().maintenance && !isAdminUser && page !== 'login') {
+  if (page === 'admin' && me && !isAdminUser) { $('#app').innerHTML = adminBlockedHtml(); return; }
+  /* Maintenance NEVER blocks login/OTP or Owner/Admin: owner can always
+     log in (app or /admin link) and turn maintenance off. Players only. */
+  if (cz().maintenance && !isAdminUser && !ADMIN_ROUTE && !['login','otp','register'].includes(page)) {
     $('#app').innerHTML = `<section class="hero" style="margin-top:40px"><div style="font-size:54px">🛠</div>
       <h1>${L('মেইনটেন্যান্স চলছে', 'Under Maintenance')}</h1>
       <p>${esc(cz().maintenanceMessage || L('কিছুক্ষণ পর আবার চেষ্টা করুন।', 'Please try again later.'))}</p>
