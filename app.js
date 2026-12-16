@@ -264,67 +264,241 @@ async function saveProfile() { try { await api('/api/profile', { method: 'POST',
 async function sendTicket() { try { await api('/api/ticket', { method: 'POST', body: { kind: $('#s_kind').value, message: $('#s_msg').value } }); toast('✅'); } catch (e) { toast(e.message); } }
 
 let adminState = null;
+let adminTab = 'dashboard';
+function setAdminTab(tab) {
+  adminTab = tab;
+  document.querySelectorAll('[data-admin-tab]').forEach(b => b.classList.toggle('on', b.dataset.adminTab === tab));
+  document.querySelectorAll('[data-admin-section]').forEach(s => { s.style.display = s.dataset.adminSection === tab ? '' : 'none'; });
+  const wrap = document.querySelector('.adminWrap');
+  if (wrap) wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function auditActionLabel(action) {
+  const map = {
+    signup: ['নতুন অ্যাকাউন্ট', 'New account'], gift: ['গিফট', 'Gift'],
+    create_tournament: ['ম্যাচ তৈরি', 'Match created'], update_tournament: ['ম্যাচ আপডেট / রুম সেট', 'Match updated / room set'],
+    delete_tournament: ['ম্যাচ মুছে ফেলা', 'Match deleted'], results: ['রেজাল্ট ও প্রাইজ', 'Results & prizes'],
+    deposit_approve: ['ডিপোজিট অনুমোদন', 'Deposit approved'], deposit_reject: ['ডিপোজিট বাতিল', 'Deposit rejected'],
+    withdraw_paid: ['উইথড্র পরিশোধ', 'Withdrawal paid'], withdraw_reject: ['উইথড্র বাতিল', 'Withdrawal rejected'],
+    payment_method: ['পেমেন্ট মেথড সেভ', 'Payment method saved'], payment_method_remove: ['পেমেন্ট মেথড রিমুভ', 'Payment method removed'],
+    customize: ['সাজানো / কাস্টমাইজ সেভ', 'Customize saved'], support_config: ['সাপোর্ট সেটিং', 'Support setting'],
+    role_admin: ['অ্যাডমিন করা হয়েছে', 'Promoted to Admin'], role_player: ['অ্যাডমিন সরানো হয়েছে', 'Admin removed'],
+    adjust_balance: ['ব্যালেন্স অ্যাডজাস্ট', 'Balance adjusted'], player_status: ['প্লেয়ার স্ট্যাটাস বদল', 'Player status changed']
+  };
+  const m = map[action];
+  return m ? L(m[0], m[1]) : String(action || '').replace(/_/g, ' ');
+}
+function auditDetailHtml(detail) {
+  const raw = String(detail || '').trim();
+  if (!raw) return '';
+  /* Customize audit rows store a JSON blob — show readable lines, never raw JSON. */
+  if (raw.startsWith('{')) {
+    try {
+      const obj = JSON.parse(raw);
+      const labels = {
+        supportEnabled: ['সাপোর্ট বাটন', 'Support button'], leaderboardEnabled: ['লিডারবোর্ড', 'Leaderboard'],
+        referEnabled: ['রেফার ও আয়', 'Refer & Earn'], giftEnabled: ['গিফট', 'Gift'],
+        announcementsEnabled: ['ঘোষণা', 'Announcements'], maintenance: ['মেইনটেন্যান্স', 'Maintenance'],
+        maintenanceMessage: ['মেইনটেন্যান্স বার্তা', 'Maintenance message'],
+        statDownloads: ['ডাউনলোড কার্ড', 'Downloads card'], statPlayers: ['প্লেয়ার কার্ড', 'Players card'],
+        statSupport: ['সাপোর্ট কার্ড', 'Support card'], statModes: ['মোড কার্ড', 'Modes card'],
+        headlineBn: ['বড় লেখা (বাংলা)', 'Headline (Bengali)'], headlineEn: ['বড় লেখা (English)', 'Headline (English)'],
+        taglineBn: ['ট্যাগলাইন (বাংলা)', 'Tagline (Bengali)'], taglineEn: ['ট্যাগলাইন (English)', 'Tagline (English)'],
+        downloadTextBn: ['ডাউনলোড বাটন (বাংলা)', 'Download button (Bengali)'], downloadTextEn: ['ডাউনলোড বাটন (English)', 'Download button (English)'],
+        rulesText: ['নিয়মকানুনের লেখা', 'Rules text'], disabledModes: ['বন্ধ মোড', 'Disabled modes']
+      };
+      const lines = Object.entries(obj).map(([k, v]) => {
+        const lab = labels[k] ? L(labels[k][0], labels[k][1]) : k.replace(/([A-Z])/g, ' $1');
+        let val;
+        if (v === true) val = L('চালু ✅', 'On ✅');
+        else if (v === false) val = L('বন্ধ ❌', 'Off ❌');
+        else if (Array.isArray(v)) val = v.length ? v.join(', ') : L('কোনোটা না', 'None');
+        else val = String(v == null ? '' : v) || L('(খালি)', '(empty)');
+        if (val.length > 140) val = val.slice(0, 140) + '…';
+        return `<div class="adminKv"><span>${esc(lab)}</span><b>${esc(val)}</b></div>`;
+      }).join('');
+      return `<div class="auditDetail">${lines}</div>`;
+    } catch (e) {
+      /* Detail may be truncated JSON (server caps length) — read key:value pairs. */
+      const pairs = [...raw.matchAll(/"([A-Za-z]+)":\s*(true|false|"([^"]*)"|\[[^\]]*\])/g)];
+      if (pairs.length) {
+        const labels2 = {
+          supportEnabled: ['সাপোর্ট বাটন', 'Support button'], leaderboardEnabled: ['লিডারবোর্ড', 'Leaderboard'],
+          referEnabled: ['রেফার ও আয়', 'Refer & Earn'], giftEnabled: ['গিফট', 'Gift'],
+          announcementsEnabled: ['ঘোষণা', 'Announcements'], maintenance: ['মেইনটেন্যান্স', 'Maintenance'],
+          maintenanceMessage: ['মেইনটেন্যান্স বার্তা', 'Maintenance message'],
+          statDownloads: ['ডাউনলোড কার্ড', 'Downloads card'], statPlayers: ['প্লেয়ার কার্ড', 'Players card'],
+          statSupport: ['সাপোর্ট কার্ড', 'Support card'], statModes: ['মোড কার্ড', 'Modes card'],
+          headlineBn: ['বড় লেখা (বাংলা)', 'Headline (Bengali)'], headlineEn: ['বড় লেখা (English)', 'Headline (English)'],
+          taglineBn: ['ট্যাগলাইন (বাংলা)', 'Tagline (Bengali)'], taglineEn: ['ট্যাগলাইন (English)', 'Tagline (English)'],
+          downloadTextBn: ['ডাউনলোড বাটন (বাংলা)', 'Download button (Bengali)'], downloadTextEn: ['ডাউনলোড বাটন (English)', 'Download button (English)'],
+          rulesText: ['নিয়মকানুনের লেখা', 'Rules text'], disabledModes: ['বন্ধ মোড', 'Disabled modes']
+        };
+        const lines = pairs.map(m => {
+          const lab = labels2[m[1]] ? L(labels2[m[1]][0], labels2[m[1]][1]) : m[1].replace(/([A-Z])/g, ' $1');
+          let val = m[2] === 'true' ? L('চালু ✅', 'On ✅') : m[2] === 'false' ? L('বন্ধ ❌', 'Off ❌')
+            : m[2].startsWith('[') ? (m[2].replace(/[\[\]"]/g, '').trim() || L('কোনোটা না', 'None'))
+            : (m[3] || L('(খালি)', '(empty)'));
+          if (val.length > 140) val = val.slice(0, 140) + '…';
+          return `<div class="adminKv"><span>${esc(lab)}</span><b>${esc(val)}</b></div>`;
+        }).join('');
+        return `<div class="auditDetail">${lines}</div>`;
+      }
+    }
+  }
+  return `<div class="auditDetailPlain">${esc(raw)}</div>`;
+}
+function adminDate(v) {
+  if (!v) return '';
+  const d = new Date(String(v).replace(' ', 'T') + (String(v).includes('Z') || String(v).includes('+') ? '' : 'Z'));
+  if (isNaN(d)) return String(v).slice(0, 16);
+  return d.toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-GB', { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+}
 async function adminPage() {
   if (!adminState) { try { adminState = await api('/api/admin/state'); } catch (e) { return `<p>${esc(e.message)}</p>`; } }
   const a = adminState, isOwner = me.user.role === 'owner';
-  return `<h2>${t('admin')}</h2>
-  <div class="grid">
-    <div class="card"><div class="big">${a.players.length}</div>Players</div>
-    <div class="card"><div class="big">${a.deposits.filter(d => d.status === 'pending').length}</div>Pending Deposits</div>
-    <div class="card"><div class="big">${a.withdrawals.filter(w => w.status === 'pending').length}</div>Pending Withdrawals</div>
-    <div class="card"><div class="big">${a.tournaments.length}</div>Tournaments</div>
+  const pendDep = a.deposits.filter(d => d.status === 'pending').length;
+  const pendWd = a.withdrawals.filter(w => w.status === 'pending').length;
+  const openTickets = (a.tickets || []).filter(x => x.status !== 'closed').length;
+  const tabs = [
+    ['dashboard', '🏠 ' + L('ড্যাশবোর্ড', 'Dashboard')],
+    ['tournaments', '🏆 ' + L('ম্যাচ', 'Tournaments')],
+    ['deposits', '💰 ' + L('ডিপোজিট', 'Deposits') + (pendDep ? ` (${pendDep})` : '')],
+    ['withdrawals', '💸 ' + L('উইথড্র', 'Withdrawals') + (pendWd ? ` (${pendWd})` : '')],
+    ['players', '👥 ' + L('প্লেয়ার', 'Players')],
+    ['customize', '🎛 ' + L('সাজানো', 'Customize')],
+    ['payment', '💳 ' + L('পেমেন্ট', 'Payment')],
+    ['support', '🆘 ' + L('সাপোর্ট', 'Support') + (openTickets ? ` (${openTickets})` : '')],
+    ['announcement', '📢 ' + L('ঘোষণা', 'Announcement')]
+  ];
+  if (isOwner) tabs.push(['audit', '📜 ' + L('অডিট লগ', 'Audit Log')]);
+  if (!tabs.some(([k]) => k === adminTab)) adminTab = 'dashboard';
+  const sec = (key, inner) => `<section class="adminSection" data-admin-section="${key}" style="display:${adminTab === key ? '' : 'none'}">${inner}</section>`;
+  const empty = msg => `<p class="muted adminEmpty">${msg}</p>`;
+  const statusBadge = s => `<span class="badge adminStatus ${esc(s)}">${esc(s)}</span>`;
+
+  const dashboard = `
+  <div class="adminStats">
+    <button class="card adminStat" onclick="setAdminTab('players')"><div class="big">${a.players.length}</div>${L('প্লেয়ার', 'Players')}</button>
+    <button class="card adminStat" onclick="setAdminTab('deposits')"><div class="big">${pendDep}</div>${L('পেন্ডিং ডিপোজিট', 'Pending Deposits')}</button>
+    <button class="card adminStat" onclick="setAdminTab('withdrawals')"><div class="big">${pendWd}</div>${L('পেন্ডিং উইথড্র', 'Pending Withdrawals')}</button>
+    <button class="card adminStat" onclick="setAdminTab('tournaments')"><div class="big">${a.tournaments.length}</div>${L('ম্যাচ', 'Tournaments')}</button>
   </div>
-  <div class="card"><h3>Create Tournament</h3>
-    <input id="a_name" placeholder="Name"><select id="a_mode">${state.modes.map(m => `<option>${m}</option>`).join('')}</select>
-    <div class="grid">
-      <input id="a_entry" type="number" placeholder="Entry fee"><input id="a_slots" type="number" placeholder="Slots" value="48">
-      <input id="a_p1" type="number" placeholder="1st prize"><input id="a_p2" type="number" placeholder="2nd prize">
-      <input id="a_p3" type="number" placeholder="3rd prize"><input id="a_kill" type="number" placeholder="Per kill">
+  <div class="card"><h3>${L('দ্রুত কাজ', 'Quick Actions')}</h3>
+    <div class="adminBtnRow">
+      <button class="btn small" onclick="setAdminTab('tournaments')">🏆 ${L('নতুন ম্যাচ / রুম আইডি', 'New Match / Room ID')}</button>
+      <button class="btn small" onclick="setAdminTab('deposits')">💰 ${L('ডিপোজিট যাচাই', 'Review Deposits')}</button>
+      <button class="btn small" onclick="setAdminTab('withdrawals')">💸 ${L('উইথড্র যাচাই', 'Review Withdrawals')}</button>
+      <button class="btn small" onclick="setAdminTab('customize')">🎛 ${L('সাজানো / মেইনটেন্যান্স', 'Customize / Maintenance')}</button>
+      <button class="btn small" onclick="setAdminTab('announcement')">📢 ${L('ঘোষণা দিন', 'Announcement')}</button>
+    </div>
+    <p class="muted">${L('উপরের ট্যাব থেকে যেকোনো অংশে যান — সবকিছু আলাদা আলাদা সাজানো আছে।', 'Use the tabs above — everything is organized in its own section.')}</p>
+  </div>`;
+
+  const tournaments = `
+  <div class="card"><h3>${L('নতুন ম্যাচ তৈরি', 'Create Tournament')}</h3>
+    <label>${L('ম্যাচের নাম', 'Match name')}</label>
+    <input id="a_name" placeholder="${L('ম্যাচের নাম', 'Name')}">
+    <label>${L('মোড', 'Mode')}</label>
+    <select id="a_mode">${state.modes.map(m => `<option>${m}</option>`).join('')}</select>
+    <div class="adminFormGrid">
+      <div><label>${L('এন্ট্রি ফি (৳)', 'Entry fee (৳)')}</label><input id="a_entry" type="number" placeholder="0"></div>
+      <div><label>${L('স্লট', 'Slots')}</label><input id="a_slots" type="number" placeholder="48" value="48"></div>
+      <div><label>${L('১ম প্রাইজ (৳)', '1st prize (৳)')}</label><input id="a_p1" type="number" placeholder="0"></div>
+      <div><label>${L('২য় প্রাইজ (৳)', '2nd prize (৳)')}</label><input id="a_p2" type="number" placeholder="0"></div>
+      <div><label>${L('৩য় প্রাইজ (৳)', '3rd prize (৳)')}</label><input id="a_p3" type="number" placeholder="0"></div>
+      <div><label>${L('প্রতি কিল (৳)', 'Per kill (৳)')}</label><input id="a_kill" type="number" placeholder="0"></div>
     </div>
     <label>${L('ম্যাচ শুরুর তারিখ ও সময় (কাউন্টডাউন এই সময় পর্যন্ত চলবে)', 'Match start date & time (countdown runs until this time)')}</label>
     <input id="a_start" type="datetime-local" required>
+    <label>${L('ম্যাপ', 'Map')}</label>
     <select id="a_map"><option>Bermuda</option><option>Purgatory</option><option>Kalahari</option><option>Alpine</option><option>NeXTerra</option><option>Solara</option></select>
-    <textarea id="a_rules" placeholder="Rules" rows="2"></textarea>
-    <button class="btn small" onclick="adminCreate()">Create</button></div>
-  <div class="card"><h3>Tournaments / Room / Results</h3>
-    ${a.tournaments.map(x => `<details><summary><b>${esc(x.name)}</b> · ${esc(x.mode)} · ${esc(x.status)} · ${x.entries.length}/${x.slots}</summary>
+    <label>${L('নিয়ম (খালি রাখলে ডিফল্ট নিয়ম)', 'Rules (empty = default rules)')}</label>
+    <textarea id="a_rules" placeholder="${L('নিয়ম', 'Rules')}" rows="2"></textarea>
+    <button class="btn adminFullBtn" onclick="adminCreate()">${L('ম্যাচ তৈরি করুন', 'Create Match')}</button></div>
+  <div class="card"><h3>${L('সব ম্যাচ / রুম / রেজাল্ট', 'Tournaments / Room / Results')}</h3>
+    ${a.tournaments.length ? a.tournaments.map(x => `<details class="adminMatch"><summary><span class="adminMatchTitle"><b>${esc(x.name)}</b><span class="muted">${esc(x.mode)} · ${x.entries.length}/${x.slots} ${L('জন', 'joined')}</span></span>${statusBadge(x.status)}</summary>
       <label>${L('ম্যাচ শুরুর তারিখ ও সময় (কাউন্টডাউন)', 'Match start date & time (countdown)')}</label>
       <input id="start_${x.id}" type="datetime-local" value="${dhakaInputValue(x.starts_at)}">
-      <input id="room_${x.id}" placeholder="Room ID" value="${esc(x.room_id || '')}">
-      <input id="rpass_${x.id}" placeholder="Room Password" value="${esc(x.room_pass || '')}">
+      <div class="adminFormGrid">
+        <div><label>Room ID</label><input id="room_${x.id}" placeholder="Room ID" value="${esc(x.room_id || '')}"></div>
+        <div><label>Room Password</label><input id="rpass_${x.id}" placeholder="Room Password" value="${esc(x.room_pass || '')}"></div>
+      </div>
+      <label>${L('ম্যাচের অবস্থা', 'Match status')}</label>
       <select id="rstatus_${x.id}">${[['open',L('open — জয়েন চালু','open — join open')],['closed',L('closed — জয়েন বন্ধ (Close)','closed — join closed')],['live','live'],['completed','completed'],['cancelled',L('cancelled — ম্যাচ বাতিল, টাকা ফেরত','cancelled — match cancelled, fees refunded')]].map(([s,label]) => `<option value="${s}" ${x.status === s ? 'selected' : ''}>${label}</option>`).join('')}</select>
-      <button class="btn small" onclick="adminUpdate(${x.id})">Save Room/Status</button>
-      <button class="btn small danger" onclick="adminDeleteMatch(${x.id})">🗑 ${L('ম্যাচ মুছুন','Delete Match')}</button>
-      <p class="muted">${L('Close করলে শুধু জয়েন বন্ধ হবে, ম্যাচ থাকবে। Cancel করলে জয়েন করা সবার এন্ট্রি ফি ফেরত যাবে, ম্যাচ থাকবে। Delete করলে ম্যাচ পুরোপুরি মুছে যাবে — যেন কখনো ছিলই না; জয়েন করা থাকলে আগে সবার এন্ট্রি ফি ওয়ালেটে ফেরত যাবে।','Close only stops joining, the match stays. Cancel refunds all entry fees, the match stays. Delete removes the match completely as if it never existed; joined players get their entry fees refunded first.')}</p>
-      <table>${x.entries.map(e => `<tr><td>${esc(e.player_id)} @${esc(e.username)}<br><span class="muted">${e.team_size===4?'Squad':e.team_size===2?'Duo':'Solo'}: ${esc(String(e.game_names||'').split('\n').join(', '))} · ৳${e.entry_total||x.entry_fee}</span></td>
-        <td><input id="pos_${x.id}_${e.user_id}" type="number" placeholder="Pos" value="${e.position || ''}" style="width:70px"></td>
-        <td><input id="kill_${x.id}_${e.user_id}" type="number" placeholder="Kills" value="${e.kills || 0}" style="width:70px"></td></tr>`).join('')}</table>
-      <button class="btn small" onclick="adminResults(${x.id},[${x.entries.map(e => e.user_id).join(',')}])">Verify Results & Pay</button>
-    </details>`).join('')}</div>
-  <div class="card"><h3>Deposits</h3><table>${a.deposits.map(d => `<tr><td>${esc(d.player_id)} @${esc(d.username)}</td><td>${esc(d.method)} ৳${d.amount}</td><td>${esc(d.sender)} · ${esc(d.trxid)}</td><td>${esc(d.status)}</td>
-    <td>${d.status === 'pending' ? `<button class="btn small" onclick="reviewDep(${d.id},'approve')">Approve</button><button class="btn small danger" onclick="reviewDep(${d.id},'reject')">Reject</button>` : ''}</td></tr>`).join('')}</table></div>
-  <div class="card"><h3>Withdrawals</h3><table>${a.withdrawals.map(w => `<tr><td>${esc(w.player_id)} @${esc(w.username)}</td><td>${esc(w.method)} ৳${w.amount}</td><td>${esc(w.number)}</td><td>${esc(w.status)}</td>
-    <td>${w.status === 'pending' ? `<button class="btn small" onclick="reviewWd(${w.id},'approve')">Paid</button><button class="btn small danger" onclick="reviewWd(${w.id},'reject')">Reject</button>` : ''}</td></tr>`).join('')}</table></div>
-  ${isOwner ? `<div class="card"><h3>Admin Management (Owner only)</h3>
+      <div class="adminBtnRow">
+        <button class="btn small" onclick="adminUpdate(${x.id})">${L('রুম / অবস্থা সেভ', 'Save Room/Status')}</button>
+        <button class="btn small danger" onclick="adminDeleteMatch(${x.id})">🗑 ${L('ম্যাচ মুছুন', 'Delete Match')}</button>
+      </div>
+      <p class="muted">${L('Close করলে শুধু জয়েন বন্ধ হবে, ম্যাচ থাকবে। Cancel করলে জয়েন করা সবার এন্ট্রি ফি ফেরত যাবে, ম্যাচ থাকবে। Delete করলে ম্যাচ পুরোপুরি মুছে যাবে — যেন কখনো ছিলই না; জয়েন করা থাকলে আগে সবার এন্ট্রি ফি ওয়ালেটে ফেরত যাবে। রুম আইডি/পাসওয়ার্ড সেভ করলেই জয়েন করা প্লেয়ারদের কাছে নোটিফিকেশন যাবে।','Close only stops joining, the match stays. Cancel refunds all entry fees, the match stays. Delete removes the match completely as if it never existed; joined players get their entry fees refunded first. Saving Room ID/Password notifies joined players.')}</p>
+      <h4 class="adminSubHead">${L('জয়েন করা প্লেয়ার ও রেজাল্ট', 'Joined players & results')} (${x.entries.length})</h4>
+      ${x.entries.length ? x.entries.map(e => `<div class="adminItem">
+        <div class="adminItemHead"><b>${esc(e.player_id)}</b><span>@${esc(e.username)}</span></div>
+        <div class="muted adminWrapText">${e.team_size===4?'Squad':e.team_size===2?'Duo':'Solo'}: ${esc(String(e.game_names||'').split('\n').join(', '))} · ৳${e.entry_total||x.entry_fee}</div>
+        <div class="adminFormGrid">
+          <div><label>${L('পজিশন', 'Position')}</label><input id="pos_${x.id}_${e.user_id}" type="number" placeholder="Pos" value="${e.position || ''}"></div>
+          <div><label>${L('কিল', 'Kills')}</label><input id="kill_${x.id}_${e.user_id}" type="number" placeholder="Kills" value="${e.kills || 0}"></div>
+        </div></div>`).join('') : empty(L('এখনো কেউ জয়েন করেনি।', 'No one has joined yet.'))}
+      ${x.entries.length ? `<button class="btn adminFullBtn" onclick="adminResults(${x.id},[${x.entries.map(e => e.user_id).join(',')}])">${L('রেজাল্ট যাচাই ও প্রাইজ দিন', 'Verify Results & Pay')}</button>` : ''}
+    </details>`).join('') : empty(L('এখনো কোনো ম্যাচ তৈরি হয়নি। উপরে থেকে প্রথম ম্যাচ তৈরি করুন।', 'No matches yet. Create the first match above.'))}</div>`;
+
+  const deposits = `<div class="card"><h3>💰 ${L('ডিপোজিট রিকোয়েস্ট', 'Deposit Requests')}</h3>
+    ${a.deposits.length ? a.deposits.map(d => `<div class="adminItem">
+      <div class="adminItemHead"><b>${esc(d.player_id)}</b><span>@${esc(d.username)}</span>${statusBadge(d.status)}</div>
+      <div class="adminKv"><span>${L('মেথড ও পরিমাণ', 'Method & amount')}</span><b>${esc(d.method)} · ৳${d.amount}</b></div>
+      <div class="adminKv"><span>${L('পাঠানো নম্বর', 'Sender number')}</span><b>${esc(d.sender)}</b></div>
+      <div class="adminKv"><span>TrxID</span><b class="adminBreak">${esc(d.trxid)}</b></div>
+      ${d.created_at ? `<div class="adminKv"><span>${L('সময়', 'Time')}</span><b>${esc(adminDate(d.created_at))}</b></div>` : ''}
+      ${d.status === 'pending' ? `<div class="adminBtnRow"><button class="btn small" onclick="reviewDep(${d.id},'approve')">✅ ${L('অনুমোদন', 'Approve')}</button><button class="btn small danger" onclick="reviewDep(${d.id},'reject')">❌ ${L('বাতিল', 'Reject')}</button></div>` : ''}
+    </div>`).join('') : empty(L('কোনো ডিপোজিট রিকোয়েস্ট নেই।', 'No deposit requests.'))}</div>`;
+
+  const withdrawals = `<div class="card"><h3>💸 ${L('উইথড্র রিকোয়েস্ট', 'Withdrawal Requests')}</h3>
+    ${a.withdrawals.length ? a.withdrawals.map(w => `<div class="adminItem">
+      <div class="adminItemHead"><b>${esc(w.player_id)}</b><span>@${esc(w.username)}</span>${statusBadge(w.status)}</div>
+      <div class="adminKv"><span>${L('মেথড ও পরিমাণ', 'Method & amount')}</span><b>${esc(w.method)} · ৳${w.amount}</b></div>
+      <div class="adminKv"><span>${L('টাকা পাঠানোর নম্বর', 'Send money to')}</span><b class="adminBreak">${esc(w.number)}</b></div>
+      ${w.created_at ? `<div class="adminKv"><span>${L('সময়', 'Time')}</span><b>${esc(adminDate(w.created_at))}</b></div>` : ''}
+      ${w.status === 'pending' ? `<div class="adminBtnRow"><button class="btn small" onclick="reviewWd(${w.id},'approve')">✅ ${L('টাকা পাঠানো হয়েছে', 'Paid')}</button><button class="btn small danger" onclick="reviewWd(${w.id},'reject')">❌ ${L('বাতিল', 'Reject')}</button></div>` : ''}
+    </div>`).join('') : empty(L('কোনো উইথড্র রিকোয়েস্ট নেই।', 'No withdrawal requests.'))}</div>`;
+
+  const players = `
+  ${isOwner ? `<div class="card"><h3>${L('অ্যাডমিন ম্যানেজমেন্ট (শুধু Owner)', 'Admin Management (Owner only)')}</h3>
+    <label>${L('প্লেয়ার আইডি বা ইউজারনেম', 'Player ID or username')}</label>
     <input id="role_pid" placeholder="Player ID (NE-100002) or username">
-    <button class="btn small" onclick="setRole('promote')">Make Admin</button>
-    <button class="btn small danger" onclick="setRole('remove')">Remove Admin</button>
-    <h3>Payment Methods (bKash / Nagad / Rocket)</h3>
+    <div class="adminBtnRow">
+      <button class="btn small" onclick="setRole('promote')">${L('অ্যাডমিন করুন', 'Make Admin')}</button>
+      <button class="btn small danger" onclick="setRole('remove')">${L('অ্যাডমিন সরান', 'Remove Admin')}</button>
+    </div></div>` : ''}
+  <div class="card"><h3>👥 ${L('সব প্লেয়ার', 'All Players')} (${a.players.length})</h3>
+    ${a.players.length ? a.players.map(p => `<div class="adminItem">
+      <div class="adminItemHead"><b>${esc(p.player_id)}</b><span>@${esc(p.username)}</span><span class="badge ${esc(p.role)}">${esc(p.role)}</span></div>
+      ${p.name ? `<div class="adminKv"><span>${L('নাম', 'Name')}</span><b>${esc(p.name)}</b></div>` : ''}
+      <div class="adminKv"><span>${L('ব্যালেন্স', 'Balance')}</span><b>৳${p.balance}</b></div>
+      <div class="adminKv"><span>${L('অবস্থা', 'Status')}</span><b>${esc(p.status)}</b></div>
+    </div>`).join('') : empty(L('কোনো প্লেয়ার নেই।', 'No players.'))}</div>`;
+
+  const payment = isOwner ? `<div class="card"><h3>💳 ${L('পেমেন্ট মেথড (bKash / Nagad / Rocket)', 'Payment Methods (bKash / Nagad / Rocket)')}</h3>
     <p class="muted">${L('যে মেথডে নম্বর দিয়ে চালু (Active) করবেন, শুধু সেটাই প্লেয়াররা দেখবে। নম্বর না দিলে বা বন্ধ/রিমুভ করলে প্লেয়ারদের কাছে দেখাবে না, পরে আবার যোগ করা যাবে।', 'Players only see methods that have a number and are Active. No number, inactive or removed = hidden from players; you can add it again anytime.')}</p>
     ${['bKash','Nagad','Rocket'].map(slot => { const m = (a.paymentMethods || []).find(x => x.name === slot) || { number: '', instructions: '', active: 0 }; const key = slot.toLowerCase(); return `
     <div class="pmSlot">
       <div class="pmSlotHead"><b>${slot}</b>
         <label class="pmToggle"><input type="checkbox" id="pm_active_${key}" ${m.active ? 'checked' : ''} onchange="savePm('${slot}')">
         <span class="pmSlider"></span><span>${L('চালু', 'Active')}</span></label></div>
+      <label>${slot} ${L('নম্বর', 'Number')}</label>
       <input id="pm_number_${key}" placeholder="${slot} Number" value="${esc(m.number || '')}">
+      <label>${L('নির্দেশনা', 'Instructions')}</label>
       <input id="pm_inst_${key}" placeholder="Instructions (Send Money)" value="${esc(m.instructions || '')}">
-      <button class="btn small" onclick="savePm('${slot}')">${m.number ? L('আপডেট', 'Update') : L('সেভ', 'Save')}</button>
-      <button class="btn small danger" onclick="removePm('${slot}')">${L('রিমুভ', 'Remove')}</button>
+      <div class="adminBtnRow">
+        <button class="btn small" onclick="savePm('${slot}')">${m.number ? L('আপডেট', 'Update') : L('সেভ', 'Save')}</button>
+        <button class="btn small danger" onclick="removePm('${slot}')">${L('রিমুভ', 'Remove')}</button>
+      </div>
       <span class="badge">${m.active && m.number ? L('প্লেয়াররা দেখছে', 'Visible to players') : L('প্লেয়ারদের কাছে লুকানো', 'Hidden from players')}</span>
     </div>`; }).join('')}
-    <h3>Test Email</h3><button class="btn small" onclick="testEmail()">Send test email to me</button></div>` : ''}
-  <div class="card"><h3>🎛 ${L('সাজানো / কাস্টমাইজ (সব অপশনাল)', 'Customize (everything optional)')}</h3>
-    <p class="muted">${L('যা চালু রাখবেন প্লেয়াররা শুধু সেটাই দেখবে। বন্ধ করলে লুকিয়ে যাবে, পরে আবার চালু করা যাবে — কিছুই আটকে থাকবে না। পেমেন্ট মেথড (bKash/Nagad/Rocket) উপরের Payment Methods অংশ থেকে, সাপোর্ট লিংক নিচের অংশ থেকে বদলানো যায়।', 'Players only see what you keep ON. Turn anything off to hide it, turn it back on anytime — nothing is stuck. Payment methods are in the Payment Methods section above, support link below.')}</p>
+    <h3>${L('টেস্ট ইমেইল', 'Test Email')}</h3>
+    <button class="btn small" onclick="testEmail()">${L('আমাকে টেস্ট ইমেইল পাঠান', 'Send test email to me')}</button></div>`
+    : `<div class="card"><h3>💳 ${L('পেমেন্ট মেথড', 'Payment Methods')}</h3><p class="muted">${L('পেমেন্ট মেথড শুধু Owner বদলাতে পারবেন।', 'Only the Owner can change payment methods.')}</p></div>`;
+
+  const customize = `<div class="card"><h3>🎛 ${L('সাজানো / কাস্টমাইজ (সব অপশনাল)', 'Customize (everything optional)')}</h3>
+    <p class="muted">${L('যা চালু রাখবেন প্লেয়াররা শুধু সেটাই দেখবে। বন্ধ করলে লুকিয়ে যাবে, পরে আবার চালু করা যাবে — কিছুই আটকে থাকবে না। পেমেন্ট মেথড পেমেন্ট ট্যাবে, সাপোর্ট লিংক সাপোর্ট ট্যাবে আছে।', 'Players only see what you keep ON. Turn anything off to hide it, turn it back on anytime — nothing is stuck. Payment methods are in the Payment tab, support link in the Support tab.')}</p>
     ${(() => { const c = a.customize || {}; const tg = (k, label) => `<label class="czToggle"><input type="checkbox" id="cz_${k}" ${c[k] === false ? '' : 'checked'}> ${label}</label>`;
       const tgOff = (k, label) => `<label class="czToggle"><input type="checkbox" id="cz_${k}" ${c[k] ? 'checked' : ''}> ${label}</label>`;
       return `<div class="czGrid">
@@ -350,22 +524,63 @@ async function adminPage() {
       <textarea id="cz_rulesText" rows="4">${esc(c.rulesText || '')}</textarea>
       <div class="menuLabel">${L('মোড চালু/বন্ধ (বন্ধ মোড প্লেয়াররা দেখবে না)', 'Modes on/off (disabled modes are hidden from players)')}</div>
       <div class="czGrid">${(a.allModes || []).map((m, i) => `<label class="czToggle"><input type="checkbox" id="cz_mode_${i}" data-mode="${esc(m)}" ${(c.disabledModes || []).includes(m) ? '' : 'checked'}> ${esc(m)}</label>`).join('')}</div>
-      <button class="btn" onclick="saveCustomize()">${L('সাজানো সেভ করুন', 'Save Customize')}</button>`; })()}
-  </div>
+      <button class="btn adminFullBtn" onclick="saveCustomize()">${L('সাজানো সেভ করুন', 'Save Customize')}</button>`; })()}
+  </div>`;
+
+  const support = `
   <div class="card"><h3>${L('সাপোর্ট অপশন (অপশনাল)', 'Support Option (optional)')}</h3>
     <p class="muted">${L('Telegram/WhatsApp/Facebook সাপোর্ট লিংক বসালে প্লেয়াররা প্রোফাইলে সাপোর্ট বাটন দেখবে। লিংক না দিলে বা রিমুভ করলে বাটন দেখাবে না, পরে যেকোনো সময় যোগ করা যাবে।', 'Set a Telegram/WhatsApp/Facebook support link and players will see a Support button in their profile. No link or removed = button hidden; add it anytime later.')}</p>
+    <label>${L('বাটনের লেখা', 'Button label')}</label>
     <input id="sup_label" placeholder="${L('বাটনের লেখা (যেমন: Telegram Support)', 'Button label (e.g. Telegram Support)')}" value="${esc((a.support && a.support.label) || '')}">
+    <label>${L('সাপোর্ট লিংক', 'Support link')}</label>
     <input id="sup_url" placeholder="https://t.me/yourusername" value="${esc((a.support && a.support.url) || '')}">
-    <button class="btn small" onclick="saveSupport()">${L('সেভ', 'Save')}</button>
-    <button class="btn small danger" onclick="saveSupport(true)">${L('রিমুভ', 'Remove')}</button>
+    <div class="adminBtnRow">
+      <button class="btn small" onclick="saveSupport()">${L('সেভ', 'Save')}</button>
+      <button class="btn small danger" onclick="saveSupport(true)">${L('রিমুভ', 'Remove')}</button>
+    </div>
     <span class="badge">${(a.support && a.support.url) ? L('প্লেয়াররা দেখছে', 'Visible to players') : L('প্লেয়ারদের কাছে লুকানো', 'Hidden from players')}</span></div>
-  <div class="card"><h3>Announcement</h3><input id="ann_t" placeholder="Title"><textarea id="ann_b" rows="2"></textarea>
-    <button class="btn small" onclick="postAnn()">Publish</button></div>
-  <div class="card"><h3>Players</h3><table>${a.players.map(p => `<tr><td>${esc(p.player_id)}</td><td>@${esc(p.username)}</td><td><span class="badge ${p.role}">${p.role}</span></td><td>৳${p.balance}</td><td>${esc(p.status)}</td></tr>`).join('')}</table></div>
-  <div class="card"><h3>Support Tickets</h3>${a.tickets.map(x => `<details><summary>@${esc(x.username)} · ${esc(x.kind)} · ${esc(x.status)}</summary>
-    <p>${esc(x.message)}</p><p class="muted">${esc(x.reply || '')}</p>
-    <input id="rep_${x.id}" placeholder="Reply"><button class="btn small" onclick="replyTicket(${x.id})">Reply</button></details>`).join('')}</div>
-  ${isOwner ? `<div class="card"><h3>Audit Log</h3><table>${a.audit.slice(0, 30).map(x => `<tr><td>${esc(x.action)}</td><td>${esc(x.detail)}</td><td class="muted">${esc((x.created_at || '').slice(0, 16))}</td></tr>`).join('')}</table></div>` : ''}`;
+  <div class="card"><h3>🆘 ${L('সাপোর্ট টিকিট', 'Support Tickets')}</h3>
+    ${(a.tickets || []).length ? a.tickets.map(x => `<details class="adminMatch"><summary><span class="adminMatchTitle"><b>@${esc(x.username)}</b><span class="muted">${esc(x.kind)}</span></span>${statusBadge(x.status)}</summary>
+      <p class="adminWrapText">${esc(x.message)}</p>
+      ${x.reply ? `<p class="muted adminWrapText">${L('আপনার উত্তর', 'Your reply')}: ${esc(x.reply)}</p>` : ''}
+      <label>${L('উত্তর লিখুন', 'Write reply')}</label>
+      <input id="rep_${x.id}" placeholder="${L('উত্তর', 'Reply')}">
+      <button class="btn small" onclick="replyTicket(${x.id})">${L('উত্তর পাঠান', 'Reply')}</button></details>`).join('')
+      : empty(L('কোনো সাপোর্ট টিকিট নেই।', 'No support tickets.'))}</div>`;
+
+  const announcement = `<div class="card"><h3>📢 ${L('ঘোষণা', 'Announcement')}</h3>
+    <label>${L('শিরোনাম', 'Title')}</label>
+    <input id="ann_t" placeholder="${L('শিরোনাম', 'Title')}">
+    <label>${L('বিস্তারিত', 'Details')}</label>
+    <textarea id="ann_b" rows="3"></textarea>
+    <button class="btn adminFullBtn" onclick="postAnn()">${L('ঘোষণা প্রকাশ করুন', 'Publish')}</button>
+    ${(a.announcements || []).length ? `<h4 class="adminSubHead">${L('আগের ঘোষণা', 'Previous announcements')}</h4>` +
+      a.announcements.slice(0, 10).map(n => `<div class="adminItem"><div class="adminItemHead"><b>${esc(n.title || '')}</b></div>
+        <div class="muted adminWrapText">${esc(n.body || '')}</div>
+        ${n.created_at ? `<div class="muted">${esc(adminDate(n.created_at))}</div>` : ''}</div>`).join('') : ''}
+  </div>`;
+
+  const audit = isOwner ? `<div class="card"><h3>📜 ${L('অডিট লগ (শুধু Owner)', 'Audit Log (Owner only)')}</h3>
+    <p class="muted">${L('কে কখন কী করেছে তার রেকর্ড, নতুনগুলো আগে।', 'Record of who did what and when, newest first.')}</p>
+    ${(a.audit || []).length ? a.audit.slice(0, 50).map(x => `<div class="adminItem auditItem">
+      <div class="adminItemHead"><b>${esc(auditActionLabel(x.action))}</b><span class="muted">${esc(adminDate(x.created_at))}</span></div>
+      ${auditDetailHtml(x.detail)}
+    </div>`).join('') : empty(L('এখনো কোনো রেকর্ড নেই।', 'No records yet.'))}</div>` : '';
+
+  return `<div class="adminWrap">
+  <h2 class="adminTitle">🛡 ${t('admin')}</h2>
+  <div class="adminTabs">${tabs.map(([k, label]) => `<button class="adminTabBtn ${adminTab === k ? 'on' : ''}" data-admin-tab="${k}" onclick="setAdminTab('${k}')">${label}</button>`).join('')}</div>
+  ${sec('dashboard', dashboard)}
+  ${sec('tournaments', tournaments)}
+  ${sec('deposits', deposits)}
+  ${sec('withdrawals', withdrawals)}
+  ${sec('players', players)}
+  ${sec('customize', customize)}
+  ${sec('payment', payment)}
+  ${sec('support', support)}
+  ${sec('announcement', announcement)}
+  ${isOwner ? sec('audit', audit) : ''}
+  </div>`;
 }
 async function refreshAdmin() { adminState = null; await load(false); render(); }
 async function adminCreate() { if (!$('#a_start').value) return toastErr(L('ম্যাচ শুরুর তারিখ ও সময় সিলেক্ট করুন', 'Please select the match start date & time')); try { await api('/api/admin/tournament', { method: 'POST', body: { name: $('#a_name').value, mode: $('#a_mode').value,

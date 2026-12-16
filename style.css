@@ -283,3 +283,67 @@ details{background:#101128;border:1px solid #26264a;border-radius:14px;padding:1
 .notifMain span{color:#c7cbe8;font-size:14px;line-height:1.45}
 .notifMain small{color:#8b90b8}
 .notifDot{width:10px;height:10px;border-radius:50%;background:#06D6E9;flex:none;margin-top:6px}
+
+/* ===== Admin Panel mobile-first layout (সাজানো গোছানো) ===== */
+html,body{overflow-x:hidden;max-width:100%}
+main{width:100%;min-width:0}
+img,video{max-width:100%}
+.adminWrap{width:100%;max-width:860px;margin:0 auto;min-width:0}
+.adminWrap *{min-width:0;box-sizing:border-box}
+.adminWrap .card{margin:0 0 14px;padding:16px;overflow:hidden}
+.adminWrap h2,.adminWrap h3,.adminWrap h4,.adminWrap p,.adminWrap label,.adminWrap summary{overflow-wrap:anywhere;word-break:break-word}
+.adminTitle{margin:4px 0 12px;font-size:24px}
+.adminTabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.adminTabBtn{flex:1 1 auto;background:#151633;border:1px solid #3a3a6e;color:#cfd2ff;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
+.adminTabBtn.on{background:linear-gradient(90deg,#8B5CF6,#2563EB);color:#fff;border-color:transparent}
+.adminSection{min-width:0}
+.adminStats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 14px}
+.adminStat{margin:0!important;text-align:center;cursor:pointer;color:#fff;font-size:14px;font-family:inherit}
+.adminStat .big{font-size:32px;line-height:1.15}
+.adminFormGrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.adminFormGrid>div{min-width:0}
+.adminWrap input,.adminWrap select,.adminWrap textarea{width:100%;max-width:100%}
+.adminBtnRow{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.adminBtnRow .btn{flex:1 1 140px;margin:0;text-align:center}
+.adminFullBtn{width:100%;margin:6px 0 0}
+.adminItem{border:1px solid #2c2c5e;border-radius:14px;padding:13px 14px;margin:10px 0;background:rgba(255,255,255,.03)}
+.adminItemHead{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-bottom:6px;overflow-wrap:anywhere}
+.adminItemHead .badge{margin-left:auto}
+.adminKv{display:flex;justify-content:space-between;gap:14px;padding:5px 0;border-top:1px dashed #26264a;font-size:14px}
+.adminKv span{color:#a7abcf;flex:none;max-width:45%}
+.adminKv b{text-align:right;overflow-wrap:anywhere;word-break:break-word}
+.adminBreak{word-break:break-all}
+.adminWrapText{overflow-wrap:anywhere;word-break:break-word;white-space:pre-line}
+.adminEmpty{text-align:center;padding:14px 6px;margin:0}
+.adminSubHead{margin:16px 0 4px;color:#9be7f5}
+.adminMatch{margin:10px 0;padding:13px 14px}
+.adminMatch summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none}
+.adminMatch summary::-webkit-details-marker{display:none}
+.adminMatchTitle{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.adminMatchTitle b{overflow-wrap:anywhere}
+.adminStatus{flex:none;text-transform:capitalize}
+.adminStatus.pending{background:#713f12;color:#fde68a}
+.adminStatus.approved,.adminStatus.completed,.adminStatus.paid,.adminStatus.open{background:#14532d;color:#bbf7d0}
+.adminStatus.rejected,.adminStatus.cancelled{background:#7f1d3a;color:#fecdd3}
+.adminStatus.live{background:#7c2d12;color:#fed7aa}
+.auditItem .adminItemHead{margin-bottom:2px}
+.auditDetail{margin-top:4px}
+.auditDetailPlain{color:#c7cbe8;font-size:14px;overflow-wrap:anywhere;word-break:break-word;white-space:pre-line;padding-top:4px}
+.adminWrap .czGrid{grid-template-columns:1fr}
+.adminWrap .pmSlot{padding:14px}
+.adminWrap table{display:block;width:100%;overflow-x:auto}
+@media(min-width:640px){
+  .adminStats{grid-template-columns:repeat(4,1fr)}
+  .adminWrap .czGrid{grid-template-columns:1fr 1fr}
+  .adminTabBtn{flex:0 1 auto}
+}
+@media(max-width:560px){
+  main{padding:14px 10px}
+  header{gap:8px;padding:10px 12px}
+  .adminWrap .card{padding:14px 12px;border-radius:16px}
+  .adminTitle{font-size:21px}
+  .adminTabBtn{font-size:13px;padding:9px 8px;flex:1 1 30%}
+  .adminStat .big{font-size:27px}
+  .adminKv{font-size:13.5px}
+  .czToggle{font-size:13.5px}
+}
