@@ -89,6 +89,10 @@ async function getCustomize() {
   let saved = {}; try { saved = JSON.parse((row && row.value) || '{}'); } catch {}
   const cz = { ...CUSTOMIZE_DEFAULTS, ...saved };
   cz.disabledModes = Array.isArray(cz.disabledModes) ? [...new Set(cz.disabledModes.map(m => canonicalMode(m)).filter(m => MODES.includes(m)))] : [];
+  if (!cz.modes17V1) { /* one-time: all 17 approved modes visible; Admin can still disable later */
+    cz.disabledModes = []; cz.modes17V1 = true;
+    try { await q('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', ['customize', JSON.stringify(cz)]); } catch {}
+  }
   return cz;
 }
 async function guardMaintenance(req) {
