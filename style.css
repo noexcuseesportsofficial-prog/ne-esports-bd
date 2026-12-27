@@ -448,3 +448,38 @@ header{background:rgba(14,15,38,.32);backdrop-filter:blur(28px) saturate(200%);-
 #mainNav{display:none!important}
 .editBtn{display:none!important}
 .avatarHint{display:none!important}
+
+/* ===== Premium customize 2026-12-27 ===== */
+body::before{content:'';position:fixed;inset:-20%;z-index:-1;pointer-events:none;background:radial-gradient(520px 380px at 18% 22%,rgba(139,92,246,.30),transparent 65%),radial-gradient(560px 420px at 84% 68%,rgba(6,214,233,.26),transparent 65%),radial-gradient(420px 340px at 62% 12%,rgba(219,39,119,.16),transparent 65%);animation:auroraMove 16s ease-in-out infinite alternate}
+@keyframes auroraMove{from{transform:translate(-3%,-2%) rotate(-2deg) scale(1)}to{transform:translate(3%,3%) rotate(2deg) scale(1.08)}}
+#app>*{animation:pageIn .38s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes pageIn{from{opacity:0;transform:translateY(14px) scale(.995)}to{opacity:1;transform:none}}
+.logo .neBig{animation:logoGlow 2.6s ease-in-out infinite}
+@keyframes logoGlow{0%,100%{filter:drop-shadow(0 0 8px rgba(37,99,235,.6))}50%{filter:drop-shadow(0 0 18px rgba(6,214,233,.95))}}
+.modeCard{position:relative;overflow:hidden;transition:transform .18s,box-shadow .18s}
+.modeCard::after,.matchCard::after,.balanceCard::after,.walletCard::after{content:'';position:absolute;top:0;left:-80%;width:55%;height:100%;background:linear-gradient(105deg,transparent,rgba(255,255,255,.20),transparent);transform:skewX(-18deg);animation:shineSweep 4.5s ease-in-out infinite;pointer-events:none}
+@keyframes shineSweep{0%,55%{left:-80%}85%,100%{left:135%}}
+.modeCard:active{transform:scale(.965)}
+.modeCount{display:inline-block;margin:0 auto 14px;padding:3px 12px;border-radius:99px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(10px)}
+.matchCard{position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.32)}
+.greenNum{background:linear-gradient(90deg,#22c55e,#a3e635,#facc15);-webkit-background-clip:text;background-clip:text;color:transparent}
+.joinBtn,.bigJoin,.confirmBtn{position:relative;overflow:hidden;background:linear-gradient(90deg,#16a34a,#22c55e,#06D6E9,#16a34a);background-size:220% 100%;animation:btnFlow 2.8s linear infinite;box-shadow:0 10px 28px rgba(34,197,94,.45)}
+@keyframes btnFlow{from{background-position:0 0}to{background-position:220% 0}}
+.btn{position:relative;overflow:hidden}
+.btn:active,.joinBtn:active,.bigJoin:active,.chip:active,.menuRow:active{transform:scale(.97)}
+.avatar{position:relative;border:3px solid transparent;background:linear-gradient(#141538,#141538) padding-box,conic-gradient(from var(--ringA,0deg),#8B5CF6,#06D6E9,#facc15,#db2777,#8B5CF6) border-box;animation:ringSpin 5s linear infinite}
+@property --ringA{syntax:'<angle>';initial-value:0deg;inherits:false}
+@keyframes ringSpin{to{--ringA:360deg}}
+.balanceBig,.walletBig{background:linear-gradient(90deg,#fff,#9be7f5,#facc15);-webkit-background-clip:text;background-clip:text;color:transparent}
+#bottomNav button.on .bIcon{display:inline-block;animation:iconBounce .5s cubic-bezier(.2,.9,.3,1.4)}
+@keyframes iconBounce{0%{transform:translateY(0) scale(1)}40%{transform:translateY(-6px) scale(1.22)}100%{transform:translateY(0) scale(1)}}
+input,select,textarea{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.26);backdrop-filter:blur(14px);transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-shadow:0 0 0 3px rgba(6,214,233,.28),0 0 22px rgba(6,214,233,.35)}
+#toast,.toastOk,.toastErr{backdrop-filter:blur(24px) saturate(200%);-webkit-backdrop-filter:blur(24px) saturate(200%);border:1px solid rgba(255,255,255,.42);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 18px 44px rgba(0,0,0,.55)}
+::selection{background:#06D6E9;color:#04121a}
+.confettiPiece{position:fixed;top:-14px;width:9px;height:15px;border-radius:3px;z-index:999;pointer-events:none;animation:confettiFall 2.3s ease-in forwards}
+@keyframes confettiFall{to{transform:translateY(108vh) rotate(720deg);opacity:.15}}
+.menuRow{transition:transform .15s,background .15s}
+.rankNum.r1{background:linear-gradient(135deg,#facc15,#f97316);color:#231a00;box-shadow:0 0 18px rgba(250,204,21,.65)}
+.rankNum.r2{background:linear-gradient(135deg,#e5e7eb,#9ca3af);color:#111}
+.rankNum.r3{background:linear-gradient(135deg,#f59e0b,#92400e);color:#fff}

@@ -2215,3 +2215,28 @@ render = async function () {
     }
   } catch (e) {}
 };
+
+/* ===== Premium customize 2026-12-27: confetti + haptics ===== */
+function confettiBurst() {
+  const colors = ['#8B5CF6', '#2563EB', '#06D6E9', '#facc15', '#22c55e', '#db2777'];
+  for (let i = 0; i < 70; i++) {
+    const s = document.createElement('span');
+    s.className = 'confettiPiece';
+    s.style.left = (20 + Math.random() * 60) + 'vw';
+    s.style.background = colors[i % colors.length];
+    s.style.animationDelay = (Math.random() * 0.25) + 's';
+    s.style.transform = `rotate(${Math.random() * 360}deg)`;
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 2600);
+  }
+  try { navigator.vibrate && navigator.vibrate([30, 40, 30]); } catch {}
+}
+const _confirmJoinFx = confirmJoin;
+confirmJoin = async function (id) {
+  await _confirmJoinFx(id);
+  if (me && me.myEntries && me.myEntries.some(e => e.tournament_id === id)) confettiBurst();
+};
+document.addEventListener('click', e => {
+  if (e.target.closest('#bottomNav button, .joinBtn, .bigJoin, .modeCard'))
+    try { navigator.vibrate && navigator.vibrate(12); } catch {}
+}, true);
