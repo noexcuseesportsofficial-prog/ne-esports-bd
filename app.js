@@ -1478,6 +1478,7 @@ async function confirmJoin(id) {
     const r = await api('/api/join', { method: 'POST', body: { tournamentId: id, teamSize: joinTeamSize, gameNames: names } });
     joinOpen = false;
     toastOk(L('ম্যাচে জয়েন সফল হয়েছে', 'Successfully joined the match') + ' · ৳' + r.totalFee);
+    playNotifSound('join');
     await load();
   } catch (e) { toastErr(e.message); }
 }
@@ -1658,13 +1659,30 @@ function playNotifVoiceFile(type) {
     return true;
   } catch { return false; }
 }
-function playNotifSound(type) {
+function actionVoiceUrl(type, title) {
+  const rejected = /❌|rejected|বাতিল/i.test(title || '');
+  if (type === 'deposit') return rejected ? '/voice-deposit-reject.mp3' : '/voice-deposit-ok.mp3';
+  if (type === 'withdraw') return rejected ? '/voice-withdraw-reject.mp3' : '/voice-withdraw-ok.mp3';
+  return NOTIF_VOICE_URL; /* join / room / others: Come play NE Esports BD */
+}
+function playActionVoice(url, type) {
+  if (!notifSoundOn() || !audioUnlocked) return false;
+  try {
+    const a = new Audio(url); a.volume = 1;
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch {}
+    const p = a.play();
+    if (p && p.catch) p.catch(() => playNotifChime(type));
+    return true;
+  } catch { return false; }
+}
+function playNotifSound(type, title) {
   if (!notifSoundOn()) return;
-  /* Chosen monster-voice file first; TTS next; chime last. */
+  const url = actionVoiceUrl(type, title);
+  if (url !== NOTIF_VOICE_URL) { if (!playActionVoice(url, type)) playNotifChime(type); return; }
   if (!playNotifVoiceFile(type) && !speakNotifVoice(type)) playNotifChime(type);
 }
 function showNotifBanner(n) {
-  playNotifSound(n.type);
+  playNotifSound(n.type, n.title);
   try { if (navigator.vibrate) navigator.vibrate(n.type === 'room' ? [250,100,250,100,400] : [140,60,140]); } catch {}
   showToast(n.title, n.body || '', 'success');
   try {
