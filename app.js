@@ -1872,3 +1872,137 @@ render = async function () { await _renderV3(); startCountdownTicker(); };
   document.addEventListener('touchend', endTouch, { passive: true });
   document.addEventListener('touchcancel', endTouch, { passive: true });
 })();
+
+/* ===== Pro update 2026-12-27: attractive player features =====
+   Prize hero + winners ticker, match filters/sort, HOT/FREE badges,
+   share match, 5-minute reminder, deposit quick chips, level progress,
+   landing feature cards. Web-layer only, no new app download. */
+let matchFilter = 'all';
+function openMatches() { return (state.tournaments || []).filter(x => x.status === 'open'); }
+function proHeroHtml() {
+  const open = openMatches();
+  const pool = open.reduce((s, x) => s + totalPrize(x), 0);
+  const next = open.map(x => parseStart(x.starts_at)).filter(d => d && d > new Date()).sort((a, b) => a - b)[0];
+  const winners = state.winners || [];
+  const ticker = winners.length
+    ? winners.slice(0, 8).map(w => `🏆 ${esc(w.username)} · #${w.position} · ${w.kills} kills · ${esc(w.tournament)}`).join(' &nbsp;&nbsp;•&nbsp;&nbsp; ')
+    : L('⚡ প্রতি কিলে রিওয়ার্ড &nbsp;•&nbsp; 🔑 রুম আইডি শুধু জয়েন করা প্লেয়ারদের &nbsp;•&nbsp; 🎁 বন্ধুকে রেফার করে আয় করুন &nbsp;•&nbsp; 🏆 প্রতিদিন নতুন ম্যাচ',
+        '⚡ Per-kill rewards &nbsp;•&nbsp; 🔑 Room ID only for joined players &nbsp;•&nbsp; 🎁 Refer friends and earn &nbsp;•&nbsp; 🏆 New matches daily');
+  return `<section class="proHero" id="proHero">
+    <div class="proHeroTag">🔥 ${L('আজকের প্রাইজ পুল', "TODAY'S PRIZE POOL")}</div>
+    <div class="proHeroPool">৳${bnNum(pool)}</div>
+    <div class="proHeroSub">${bnNum(open.length)} ${L('টা ম্যাচ এখন খোলা আছে', 'matches open now')}${next ? ' · ' + L('পরের ম্যাচ', 'Next match') + ' ' + esc(fmtDate(next.toISOString())) : ''}</div>
+    <button class="btn proHeroBtn" onclick="selectedMode='';matchFilter='soon';showPage('tournaments')">${L('এখনই খেলুন', 'PLAY NOW')} ▶</button>
+    <div class="tickerWrap"><div class="ticker">${ticker}</div></div>
+  </section>`;
+}
+function tournamentsPage() {
+  let list = selectedMode ? state.tournaments.filter(x => x.mode === selectedMode) : state.tournaments.slice();
+  const ongoing0 = list.filter(x => x.status !== 'completed' && x.status !== 'cancelled');
+  const results = list.filter(x => x.status === 'completed');
+  let ongoing = ongoing0.slice();
+  if (matchFilter === 'free') ongoing = ongoing.filter(x => Number(x.entry_fee) === 0);
+  else if (matchFilter === 'low') ongoing = ongoing.filter(x => Number(x.entry_fee) > 0 && Number(x.entry_fee) <= 20);
+  else if (matchFilter === 'big') ongoing.sort((a, b) => totalPrize(b) - totalPrize(a));
+  else if (matchFilter === 'soon') ongoing.sort((a, b) => (parseStart(a.starts_at) || 9e15) - (parseStart(b.starts_at) || 9e15));
+  const shown = matchTab === 'results' ? results : ongoing;
+  const chip = (k, label) => `<button class="chip ${matchFilter === k ? 'on' : ''}" onclick="matchFilter='${k}';render()">${label}</button>`;
+  return `<div class="pageHead"><button class="backBtn" onclick="showPage('modes')\">←</button>
+    <h2>${selectedMode ? esc(selectedMode) : L('ফ্রি ফায়ার ম্যাচ', 'Free Fire Matches')}</h2></div>
+  ${selectedMode ? `<button class="chip" onclick="selectedMode='';render()">${L('সব মোড', 'All modes')}</button>` : ''}
+  <div class="tabRow">
+    <button class="${matchTab === 'ongoing' ? 'on' : ''}" onclick="matchTab='ongoing';render()">🎮 ${L('চলমান', 'ONGOING')}</button>
+    <button class="${matchTab === 'results' ? 'on' : ''}" onclick="matchTab='results';render()">🏆 ${L('রেজাল্ট', 'RESULTS')}</button>
+  </div>
+  ${matchTab === 'ongoing' ? `<div class="chipRow proFilters">${chip('all', L('সব', 'All'))}${chip('soon', '⏰ ' + L('শীঘ্রই শুরু', 'Starting Soon'))}${chip('free', '🆓 ' + L('ফ্রি', 'Free'))}${chip('low', '৳ ' + L('কম এন্ট্রি', 'Low Entry'))}${chip('big', '🏆 ' + L('বড় প্রাইজ', 'Big Prize'))}</div>` : ''}
+  <div class="matchList">${shown.map(x => matchTab === 'results' ? resultCard(x) : tournamentCard(x)).join('') ||
+    (matchTab === 'results' ? `<p class="muted">${L('এখনো কোনো রেজাল্ট নেই।', 'No results yet.')}</p>`
+    : `<div class="card emptyModeCard"><div style="font-size:40px">🎮</div><h3>${L('এই ফিল্টারে এখন কোনো ম্যাচ নেই', 'No match in this filter right now')}</h3>
+       <p class="muted">${L('অন্য ফিল্টার দেখুন, অথবা অ্যাডমিন নতুন ম্যাচ তৈরি করলেই এখানে দেখা যাবে।', 'Try another filter, or wait for admin to create a new match.')}</p></div>`)}</div>`;
+}
+async function shareMatch(id) {
+  const x = state.tournaments.find(t2 => t2.id === id); if (!x) return;
+  const text = `🔥 ${x.name} (${x.mode}) — ${L('মোট প্রাইজ', 'Total Prize')} ৳${totalPrize(x)}, ${L('প্রতি কিল', 'Per Kill')} ৳${x.per_kill}, ${L('এন্ট্রি', 'Entry')} ৳${x.entry_fee}! NE ESPORTS BD-তে জয়েন করো।`;
+  if (!(await nativeShare('NE ESPORTS BD', text, SITE_URL))) copyText(text + ' ' + SITE_URL, L('ম্যাচের তথ্য', 'Match info'));
+}
+function matchBadges(x, pct, need) {
+  let b = '';
+  if (Number(x.entry_fee) === 0) b += `<span class="proBadge free">🆓 FREE</span>`;
+  if (pct >= 70 && need > 0) b += `<span class="proBadge hot">🔥 ${L('প্রায় ভরে গেছে', 'FILLING FAST')}</span>`;
+  if (need > 0 && need <= 5) b += `<span class="proBadge last">⏳ ${L('মাত্র', 'Only')} ${need} ${L('টা স্লট বাকি', 'slots left')}</span>`;
+  return b ? `<div class="proBadges">${b}</div>` : '';
+}
+const _tournamentCardPro = tournamentCard;
+tournamentCard = function (x) {
+  let html = _tournamentCardPro(x);
+  const need = Math.max(0, x.slots - x.joined);
+  const pct = x.slots ? Math.min(100, Math.round(x.joined / x.slots * 100)) : 0;
+  html = html.replace('<div class="matchNums">', matchBadges(x, pct, need) + '<div class="matchNums">');
+  html = html.replace('</button></div>\n    ${', '</button></div>\n    ${'); /* no-op safeguard */
+  html = html.replace(/<div class="matchBottom"/, `<div class="cardBtnRow"><button class="viewMore shareMatchBtn" onclick="shareMatch(${x.id})">↗ ${L('বন্ধুদের শেয়ার করুন', 'SHARE WITH FRIENDS')}</button></div><div class="matchBottom"`);
+  return html;
+};
+/* 5-minute match reminder (while app is open) */
+function remindMatch(id) {
+  const x = state.tournaments.find(t2 => t2.id === id); if (!x) return;
+  let list = []; try { list = JSON.parse(localStorage.getItem('matchReminders') || '[]'); } catch {}
+  if (!list.some(r => r.id === id)) list.push({ id, name: x.name, at: x.starts_at, done: false });
+  localStorage.setItem('matchReminders', JSON.stringify(list));
+  toastOk('⏰ ' + L('ম্যাচ শুরুর ৫ মিনিট আগে মনে করিয়ে দেবো', 'We will remind you 5 minutes before the match'));
+}
+setInterval(() => {
+  let list = []; try { list = JSON.parse(localStorage.getItem('matchReminders') || '[]'); } catch { return; }
+  let changed = false;
+  list.forEach(r => {
+    const d = parseStart(r.at); if (!d || r.done) return;
+    const mins = (d - Date.now()) / 60000;
+    if (mins <= 5 && mins > -2) {
+      r.done = true; changed = true;
+      toastOk('⏰ ' + r.name + ' — ' + L('ম্যাচ শুরু হতে আর মাত্র কয়েক মিনিট!', 'match starts in a few minutes!'));
+      try { playNotifSound('room'); } catch {}
+    }
+  });
+  if (changed) localStorage.setItem('matchReminders', JSON.stringify(list.filter(r => !r.done)));
+}, 30000);
+/* Inject pro blocks after each render */
+const _renderPro = render;
+render = async function () {
+  await _renderPro();
+  try {
+    const app = document.getElementById('app'); if (!app || !state) return;
+    if (IS_APP && page === 'modes' && me && !document.getElementById('proHero'))
+      app.insertAdjacentHTML('afterbegin', proHeroHtml());
+    if (!IS_APP && !ADMIN_ROUTE && page === 'home' && !document.getElementById('proFeatures')) {
+      const feats = [
+        ['⚡', L('প্রতি কিলে রিওয়ার্ড', 'Per-Kill Rewards'), L('প্রতিটা কিলেই টাকা, শুধু জিতলেই নয়।', 'Earn on every kill, not only for winning.')],
+        ['🔑', L('প্রাইভেট রুম আইডি', 'Private Room ID'), L('রুম আইডি ও পাসওয়ার্ড শুধু জয়েন করা প্লেয়ারদের জন্য।', 'Room ID & password only for joined players.')],
+        ['🎁', L('রেফার করে আয়', 'Refer & Earn'), L('বন্ধুকে আনুন, তার এন্ট্রি ফি থেকে কমিশন পান।', 'Bring friends and earn commission from their entry fees.')],
+        ['🏆', L('প্রতিদিন নতুন ম্যাচ', 'Daily New Matches'), L('Solo, Duo, Squad, Lone Wolf — সব মোডেই ম্যাচ।', 'Solo, Duo, Squad, Lone Wolf — matches in every mode.')]
+      ];
+      const winners = state.winners || [];
+      app.insertAdjacentHTML('beforeend', `<div id="proFeatures"><h2>⭐ ${L('কেন NE ESPORTS BD?', 'Why NE ESPORTS BD?')}</h2>
+        <div class="grid">${feats.map(f => `<div class="card proFeat"><div class="proFeatIcon">${f[0]}</div><h3>${f[1]}</h3><p class="muted">${f[2]}</p></div>`).join('')}</div>
+        ${winners.length ? `<h2>🏆 ${L('সাম্প্রতিক বিজয়ীরা', 'Recent Winners')}</h2><div class="card">${winners.slice(0, 5).map(w => `<div class="participantRow"><span class="rankNum">${w.position}</span> ${esc(w.username)} · ${w.kills} kills · ${esc(w.tournament)}</div>`).join('')}</div>` : ''}</div>`);
+    }
+    if (IS_APP && page === 'matchDetail' && !document.getElementById('proMatchActions')) {
+      const bar = app.querySelector('.joinBar');
+      if (bar) bar.insertAdjacentHTML('beforebegin', `<div class="cardBtnRow" id="proMatchActions" style="margin:12px 0">
+        <button class="viewMore shareMatchBtn" onclick="shareMatch(${selectedMatchId})">↗ ${L('শেয়ার করুন', 'SHARE')}</button>
+        <button class="viewMore" onclick="remindMatch(${selectedMatchId})">⏰ ${L('৫ মিনিট আগে মনে করিয়ে দিন', 'REMIND ME')}</button></div>`);
+    }
+    if (IS_APP && page === 'deposit' && depositStep === 1 && !document.getElementById('proChips')) {
+      const inp = document.getElementById('d_amount');
+      if (inp) inp.insertAdjacentHTML('afterend', `<div class="chipRow" id="proChips">${[20, 50, 100, 200, 500].map(a =>
+        `<button class="chip" onclick="document.getElementById('d_amount').value=${a}">৳${a}</button>`).join('')}</div>`);
+    }
+    if (IS_APP && page === 'profile' && me && !document.getElementById('proLevel')) {
+      const xp = Number(me.user.xp || 0), lvl = me.user.level || 'Rookie';
+      const pct = Math.min(100, xp % 100);
+      const head = app.querySelector('.balanceCard');
+      if (head) head.insertAdjacentHTML('beforebegin', `<div class="card proLevel" id="proLevel">
+        <div class="proLevelRow"><span>⭐ ${L('লেভেল', 'Level')}: <b>${esc(lvl)}</b></span><span>${bnNum(xp)} XP</span></div>
+        <div class="slotBar"><div style="width:${pct}%"></div></div>
+        <div class="muted">${L('আরো ম্যাচ খেলুন, XP বাড়ান, পরের লেভেলে উঠুন!', 'Play more matches, earn XP, level up!')}</div></div>`);
+    }
+  } catch (e) { /* pro blocks are decorative; never break the app */ }
+};

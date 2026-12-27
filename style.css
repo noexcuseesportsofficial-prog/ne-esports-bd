@@ -371,3 +371,28 @@ img{content-visibility:auto}
    scroll container, so up/down scroll works again. */
 html{overflow-x:visible;overflow-y:auto}
 body{overflow-x:clip;overflow-y:visible;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+
+/* Pro update 2026-12-27 */
+.proHero{margin:4px 0 18px;padding:22px 16px 14px;border-radius:24px;text-align:center;background:radial-gradient(600px 300px at 50% 0,rgba(6,214,233,.28),transparent),linear-gradient(160deg,#1b1040,#0d0e22);border:1px solid #3a3a8e;box-shadow:0 10px 34px rgba(37,99,235,.35);animation:proFade .45s ease both}
+.proHeroTag{letter-spacing:2px;font-weight:800;color:#facc15;font-size:13px}
+.proHeroPool{font-size:52px;font-weight:900;line-height:1.1;background:linear-gradient(90deg,#facc15,#f97316,#06D6E9);-webkit-background-clip:text;background-clip:text;color:transparent}
+.proHeroSub{color:#c7cbe8;margin:4px 0 12px}
+.proHeroBtn{font-size:18px;padding:15px 34px;animation:proPulse 1.8s ease-in-out infinite}
+@keyframes proPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes proFade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.tickerWrap{margin-top:14px;overflow:hidden;border-top:1px dashed #3a3a6e;padding-top:10px}
+.ticker{display:inline-block;white-space:nowrap;color:#9be7f5;font-weight:700;animation:proTicker 22s linear infinite}
+@keyframes proTicker{from{transform:translateX(60%)}to{transform:translateX(-100%)}}
+.proFilters{flex-wrap:wrap}
+.proBadges{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 2px}
+.proBadge{font-size:11px;font-weight:900;letter-spacing:.4px;padding:4px 10px;border-radius:99px;color:#fff}
+.proBadge.free{background:linear-gradient(90deg,#16a34a,#22c55e)}
+.proBadge.hot{background:linear-gradient(90deg,#dc2626,#f97316);animation:proPulse 1.4s ease-in-out infinite}
+.proBadge.last{background:linear-gradient(90deg,#7c3aed,#db2777)}
+.shareMatchBtn{background:linear-gradient(90deg,#0ea5e9,#2563eb)!important;color:#fff!important}
+.proFeat{text-align:center;animation:proFade .45s ease both}
+.proFeatIcon{font-size:38px}
+.proLevel{margin:14px 0}
+.proLevelRow{display:flex;justify-content:space-between;font-weight:800;margin-bottom:6px}
+.modeCard{animation:proFade .4s ease both}
+.landDownload{position:relative;overflow:hidden}
