@@ -49,9 +49,11 @@ const BR_MAPS=['Bermuda','Purgatory','Kalahari','Alpine','NeXTerra','Solara'];
 const CS_MAPS=['Bermuda','Purgatory','Kalahari','Alpine','NeXTerra'];
 const LONE_WOLF_MAPS=['Lone Wolf Arena','Iron Cage','Lone Wolf - Bermuda','Lone Wolf - Kalahari','Lone Wolf - Purgatory','Desert Arena'];
 function mapsForMode(mode){
-  if(mode==='Lone Wolf') return LONE_WOLF_MAPS;
-  if(['CS 4 vs 4','Clash Squad','CS Headshot','CS Solo','CS Duo','CS Squad','Lose 2 Win','Last Win'].includes(mode)) return CS_MAPS;
-  return BR_MAPS; /* Solo BR, Duo BR, BR Squad, Survival, Pro League, Free Match */
+  const aliases={'Solo BR':'BR Solo','Duo BR':'BR Duo','Lone Wolf':'Lone Wolf 1 vs 1','CS Solo':'CS 1 vs 1','CS Duo':'CS 2 vs 2','CS Squad':'CS 4 vs 4','Clash Squad':'CS 4 vs 4','CS Headshot':'Headshot CS 1 vs 1','Lose 2 Win':'Lose To Win'};
+  const m=aliases[mode]||mode;
+  if(m.startsWith('Lone Wolf')) return LONE_WOLF_MAPS;
+  if(m.startsWith('CS ')||m.startsWith('Headshot CS')||m==='Lose To Win'||m==='Last Win') return CS_MAPS;
+  return BR_MAPS;
 }
 function mapOptionsHtml(mode,selected){
   const maps=[...mapsForMode(mode)];
@@ -720,14 +722,11 @@ async function copyText(text, label) {
 /* --- Select Mode --- */
 /* Realistic battle-royale artwork per mode (original AI-generated, no copyrighted images) */
 const MODE_IMG = {
-  'Solo BR':'mode-solo-br.jpg', 'Duo BR':'mode-duo-br.jpg', 'Pro League':'mode-pro-league.jpg',
-  'Survival':'mode-survival.jpg', 'CS 4 vs 4':'mode-cs-4-vs-4.jpg', 'Clash Squad':'mode-clash-squad.jpg',
-  'Lone Wolf':'mode-lone-wolf.jpg', 'CS Headshot':'mode-cs-headshot.jpg', 'Lose 2 Win':'mode-lose-2-win.jpg',
-  'Free Match':'mode-free-match.jpg', 'BR Squad':'mode-br-squad.jpg', 'CS Solo':'mode-cs-solo.jpg',
-  'CS Duo':'mode-cs-duo.jpg', 'CS Squad':'mode-cs-squad.jpg', 'Last Win':'mode-last-win.jpg'
+  'BR Solo':'mode-thumb/br-solo.jpg?v=1', 'BR Duo':'mode-thumb/br-duo.jpg?v=1', 'BR Squad':'mode-thumb/br-squad.jpg?v=1', 'Pro League':'mode-thumb/pro-league.jpg?v=1', 'Survival':'mode-thumb/survival.jpg?v=1', 'CS 4 vs 4':'mode-thumb/cs-4-vs-4.jpg?v=1', 'CS 2 vs 2':'mode-thumb/cs-2-vs-2.jpg?v=1', 'CS 1 vs 1':'mode-thumb/cs-1-vs-1.jpg?v=1', 'Headshot CS 4 vs 4':'mode-thumb/headshot-cs-4-vs-4.jpg?v=1', 'Headshot CS 2 vs 2':'mode-thumb/headshot-cs-2-vs-2.jpg?v=1', 'Headshot CS 1 vs 1':'mode-thumb/headshot-cs-1-vs-1.jpg?v=1', 'Lone Wolf 1 vs 1':'mode-thumb/lone-wolf-1-vs-1.jpg?v=1', 'Lone Wolf 2 vs 2':'mode-thumb/lone-wolf-2-vs-2.jpg?v=1', 'Lone Wolf Headshot 1 vs 1':'mode-thumb/lone-wolf-headshot-1-vs-1.jpg?v=1', 'Lone Wolf Headshot 2 vs 2':'mode-thumb/lone-wolf-headshot-2-vs-2.jpg?v=1', 'Free Match':'mode-thumb/free-match.jpg?v=1', 'Lose To Win':'mode-thumb/lose-to-win.jpg?v=1',
+  'Solo BR':'mode-thumb/br-solo.jpg?v=1', 'Duo BR':'mode-thumb/br-duo.jpg?v=1', 'Lone Wolf':'mode-thumb/lone-wolf-1-vs-1.jpg?v=1', 'CS Solo':'mode-thumb/cs-1-vs-1.jpg?v=1', 'CS Duo':'mode-thumb/cs-2-vs-2.jpg?v=1', 'CS Squad':'mode-thumb/cs-4-vs-4.jpg?v=1', 'Clash Squad':'mode-thumb/cs-4-vs-4.jpg?v=1', 'CS Headshot':'mode-thumb/headshot-cs-1-vs-1.jpg?v=1', 'Lose 2 Win':'mode-thumb/lose-to-win.jpg?v=1', 'Last Win':'mode-thumb/lose-to-win.jpg?v=1'
 };
 function modeArt(m) {
-  const img = MODE_IMG[m] || 'mode-solo-br.jpg';
+  const img = MODE_IMG[m] || 'mode-thumb/br-solo.jpg?v=1';
   return `<img class="modeSvg modeImg" src="/${img}" alt="${esc(m)}" loading="lazy">`;
 }
 function modesPage() {
@@ -1299,7 +1298,7 @@ function startCountdownTicker() {
 }
 const totalPrize = x => (+x.prize1 || 0) + (+x.prize2 || 0) + (+x.prize3 || 0) + (+x.special || 0);
 const matchType = x => /duo/i.test(x.mode) ? 'Duo' : /squad|clash|4 vs 4/i.test(x.mode) ? 'Squad' : /solo|lone|headshot|survival/i.test(x.mode) ? 'Solo' : x.mode;
-const MODE_TEAM_SIZES = {'Solo BR':[1,2,4],'Duo BR':[1,2,4],'BR Squad':[1,2,4],'Survival':[1,2,4],'Free Match':[1,2,4],'Pro League':[4],'CS 4 vs 4':[4],'Clash Squad':[4],'CS Squad':[4],'CS Duo':[2],'Lone Wolf':[1],'CS Headshot':[1],'CS Solo':[1],'Lose 2 Win':[1],'Last Win':[1]};
+const MODE_TEAM_SIZES = {'BR Solo':[1],'BR Duo':[2],'BR Squad':[4],'Pro League':[4],'Survival':[1,2,4],'CS 4 vs 4':[4],'CS 2 vs 2':[2],'CS 1 vs 1':[1],'Headshot CS 4 vs 4':[4],'Headshot CS 2 vs 2':[2],'Headshot CS 1 vs 1':[1],'Lone Wolf 1 vs 1':[1],'Lone Wolf 2 vs 2':[2],'Lone Wolf Headshot 1 vs 1':[1],'Lone Wolf Headshot 2 vs 2':[2],'Free Match':[1,2,4],'Lose To Win':[1],'Last Win':[1]};
 const teamSizesFor = x => (x.teamSizes && x.teamSizes.length ? x.teamSizes : MODE_TEAM_SIZES[x.mode] || [1,2,4]);
 let cardPrizeOpen = {};
 
@@ -2697,27 +2696,3 @@ render = async function () {
     card.prepend(tabs);
   }}catch(e){}};})();
 
-/* ===== 4 section banner boxes: BR / CS / Lone Wolf / Special ===== */
-const MODE_SECTIONS=[
- {key:'br',title:'BR Matches',sub:'BR Solo, Duo, Squad, Pro League, Survival',cls:'secBr',modes:['BR Solo','BR Duo','BR Squad','Pro League','Survival']},
- {key:'cs',title:'CS Matches',sub:'CS 4v4, 2v2, 1v1, Headshot',cls:'secCs',modes:['CS 4 vs 4','CS 2 vs 2','CS 1 vs 1','Headshot CS 4 vs 4','Headshot CS 2 vs 2','Headshot CS 1 vs 1']},
- {key:'lw',title:'Lone Wolf Matches',sub:'1 vs 1, 2 vs 2, Headshot',cls:'secLw',modes:['Lone Wolf 1 vs 1','Lone Wolf 2 vs 2','Lone Wolf Headshot 1 vs 1','Lone Wolf Headshot 2 vs 2']},
- {key:'sp',title:'Special Modes',sub:'Free Match, Lose 2 Win',cls:'secSp',modes:['Free Match','Lose 2 Win']}
-];
-let openSection='';
-function toggleSection(k){openSection=k;page='sectionModes';render();}
-function sectionModesPage(){const sec=MODE_SECTIONS.find(s=>s.key===openSection)||MODE_SECTIONS[0];const modes=sec.modes.filter(m=>state.modes.includes(m));return `<div class="pageHead"><button class="backBtn" onclick="showPage('modes')">←</button><h2>${sec.title}</h2></div><div class="modeGrid">${modes.map(m=>`<button class="modeCard" onclick="openMode('${m.replace(/'/g,"\\'")}')">${modeArt(m)}<div class="modeName">${esc(m.toUpperCase())}</div><div class="modeCount">${(state.modeCounts&&state.modeCounts[m])||0} ${L('টা ম্যাচ আছে','matches available')}</div></button>`).join('')}</div>`;}
-(function(){const _r=render;render=async function(){await _r();try{
-  if(page==='sectionModes'&&state){document.querySelector('#app').innerHTML=sectionModesPage();return;}
-  if(page!=='modes'||!state)return;
-  const grid=document.querySelector('.modeGrid'); if(!grid||grid.dataset.sections)return; grid.dataset.sections='1';
-  grid.outerHTML='<div class="secGrid">'+MODE_SECTIONS.map(sec=>{
-    const modes=sec.modes.filter(m=>state.modes.includes(m));
-    const total=modes.reduce((n,m)=>n+((state.modeCounts&&state.modeCounts[m])||0),0);
-    const cards='';
-    return `<button class="secBanner ${sec.cls}" onclick="toggleSection('${sec.key}')">
-      <img class="secLogo" src="/logo-banner.jpg" alt="NE ESPORTS BD">
-      <span class="secText"><b>${sec.title}</b><small>${sec.sub}</small>
-      <span class="secJoin">${total} ${L('টা ম্যাচ আছে','matches')} ${openSection===sec.key?'▲':'▼'}</span></span></button>${cards}`;
-  }).join('')+'</div>';
-}catch(e){}};})();

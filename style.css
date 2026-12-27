@@ -731,3 +731,11 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
 .secLogo{width:100%;height:150px;border-radius:26px 26px 0 0;border:0}
 .secText{align-items:center;padding:0 10px}
 .secText b{font-size:22px}.secModes{grid-column:1/-1}
+
+
+/* 17 mode boxes exactly as approved demo: rounded box, name on image, count pill below */
+.modeGrid{gap:14px}
+.modeCard{border-radius:26px;border:1.5px solid rgba(96,165,250,.85);background:linear-gradient(180deg,#101736,#0b1030);padding-bottom:16px}
+.modeCard .modeImg{aspect-ratio:720/520;object-fit:cover;border-radius:24px 24px 0 0}
+.modeCard .modeName{display:none}
+.modeCard .modeCount{margin:16px auto 0;padding:5px 16px;font-size:14px;font-weight:700;color:#c7d2fe;background:rgba(99,102,241,.28);border:1px solid rgba(165,180,252,.45)}
