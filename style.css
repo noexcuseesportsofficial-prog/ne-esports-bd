@@ -674,3 +674,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
           mask-image:radial-gradient(circle 92px at 50% 128px,transparent 98%,#000 100%)}
 .profileHead .avatar,.ppAvatar{overflow:hidden;background:#070b1d!important}
 .profileHead .avatar>img,.ppAvatar>img{mix-blend-mode:normal!important}
+
+/* Website logo banner */
+.landing{position:relative;overflow:hidden;border-radius:30px;padding:26px 16px 22px;
+  background:linear-gradient(rgba(5,8,25,.72),rgba(5,8,25,.9)),url('/logo-banner.jpg') center 18%/cover no-repeat}
+.landBanner{width:min(340px,86vw);margin:0 auto;border-radius:26px;overflow:hidden;
+  border:1px solid rgba(255,255,255,.5);box-shadow:0 22px 60px rgba(220,38,38,.45),inset 0 1px 0 rgba(255,255,255,.7)}
+.landBanner img{width:100%;display:block}

@@ -1089,7 +1089,7 @@ function landingPage() {
   const stat = (cls, icon, value, label) => `<div class="landStat ${cls}"><div class="landStatIcon">${icon}</div>
     <div class="landStatVal">${value}</div><div class="landStatLabel">${label}</div></div>`;
   return `<section class="landing">
-    <div class="landIcon"><svg viewBox="0 0 512 512" role="img" aria-label="NE ESPORTS BD" style="width:100%;height:100%;display:block;border-radius:20px"><defs><linearGradient id="neG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8B5CF6"/><stop offset=".55" stop-color="#2563EB"/><stop offset="1" stop-color="#06D6E9"/></linearGradient></defs><rect width="512" height="512" rx="96" fill="#070812"/><text x="50%" y="52%" font-family="Arial,sans-serif" font-size="215" font-weight="900" fill="url(#neG)" text-anchor="middle">NE</text><text x="50%" y="72%" font-family="Arial,sans-serif" font-size="62" font-weight="900" letter-spacing="8" fill="#ffffff" text-anchor="middle">ESPORTS BD</text></svg></div>
+    <div class="landBanner"><img src="/logo-banner.jpg" alt="NE ESPORTS BD"></div>
     <div class="neLogo md" style="margin-top:18px"><span class="neBig">NE</span><span class="neSub">ESPORTS BD</span></div>
     <div class="landSmall">${bn ? 'বাংলাদেশের' : "Bangladesh's"}</div>
     <h1 class="landHead">${esc(bn ? (cz().headlineBn || '#১ গেমিং প্ল্যাটফর্ম') : (cz().headlineEn || '#1 Gaming Platform'))}</h1>
