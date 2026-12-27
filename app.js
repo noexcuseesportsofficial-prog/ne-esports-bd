@@ -2479,3 +2479,36 @@ render = async function () {
     }
   } catch (e) {}
 };
+
+/* ===== Liquid Glass dock: tap OR drag-slide across tabs ===== */
+(function () {
+  let dockDragging = false, lastDockBtn = null;
+  function dockBtnFromEvent(e) {
+    const nav = document.querySelector('.bottomNav');
+    if (!nav) return null;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const btn = el && el.closest ? el.closest('.bottomNav button') : null;
+    return btn && nav.contains(btn) ? btn : null;
+  }
+  document.addEventListener('pointerdown', e => {
+    const btn = dockBtnFromEvent(e);
+    if (!btn) return;
+    dockDragging = true; lastDockBtn = btn;
+    const nav = document.querySelector('.bottomNav');
+    if (nav) nav.classList.add('dockSliding');
+  }, { passive: true });
+  document.addEventListener('pointermove', e => {
+    if (!dockDragging) return;
+    const btn = dockBtnFromEvent(e);
+    if (btn && btn !== lastDockBtn) {
+      lastDockBtn = btn;
+      if (navigator.vibrate) navigator.vibrate(12);
+      btn.click(); /* slide onto a tab = open it */
+    }
+  }, { passive: true });
+  ['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, () => {
+    dockDragging = false; lastDockBtn = null;
+    const nav = document.querySelector('.bottomNav');
+    if (nav) nav.classList.remove('dockSliding');
+  }, { passive: true }));
+})();
