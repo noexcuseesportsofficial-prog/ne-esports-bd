@@ -544,3 +544,15 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
 .ownerTitle{font-size:34px;font-weight:900;letter-spacing:2px;background:linear-gradient(90deg,#22d3ee,#a855f7,#ec4899,#facc15,#22d3ee);background-size:240% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:btnFlow 2.2s linear infinite}
 .ownerBadge{display:inline-block;padding:3px 12px;border-radius:99px;font-size:12px;font-weight:900;vertical-align:middle;color:#fff;background:linear-gradient(90deg,#7c3aed,#ec4899,#22d3ee);border:1px solid rgba(255,255,255,.65)}
 .tier-owner .tierFrameSvg{filter:drop-shadow(0 0 24px rgba(236,72,153,.9)) drop-shadow(0 8px 20px rgba(0,0,0,.6));animation:framePulse 2s ease-in-out infinite}
+
+/* Owner profile colour-changing light (top to bottom, blushing) */
+.ownerHead{position:relative;overflow:hidden;border-radius:28px}
+.ownerHead::before{content:'';position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(34,211,238,.4),rgba(168,85,247,.38),rgba(236,72,153,.4),rgba(250,204,21,.34),rgba(34,211,238,.4));
+  background-size:100% 320%;animation:ownerLight 5s ease-in-out infinite}
+.ownerHead>*{position:relative;z-index:1}
+@keyframes ownerLight{0%{background-position:50% 0;filter:hue-rotate(0deg)}50%{background-position:50% 100%;filter:hue-rotate(90deg)}100%{background-position:50% 0;filter:hue-rotate(0deg)}}
+.ownerCard{background:linear-gradient(180deg,rgba(34,211,238,.28),rgba(168,85,247,.3),rgba(236,72,153,.3),rgba(250,204,21,.26),rgba(34,211,238,.28))!important;
+  background-size:100% 320%!important;animation:ownerLight 5s ease-in-out infinite}
+.tier-owner .tierFrameSvg{animation:framePulse 2s ease-in-out infinite,ownerHue 5s linear infinite}
+@keyframes ownerHue{0%{filter:drop-shadow(0 0 24px rgba(34,211,238,.9)) hue-rotate(0deg)}33%{filter:drop-shadow(0 0 24px rgba(168,85,247,.95)) hue-rotate(70deg)}66%{filter:drop-shadow(0 0 24px rgba(236,72,153,.95)) hue-rotate(140deg)}100%{filter:drop-shadow(0 0 24px rgba(250,204,21,.95)) hue-rotate(0deg)}}
