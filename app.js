@@ -1498,9 +1498,10 @@ function notifIcon(type) {
 function notificationsPage() {
   const list = (me && me.notifications) || [];
   return `<div class="pageHead"><button class="backBtn" onclick="showPage('profile')">←</button><h2>🔔 ${L('নোটিফিকেশন','Notifications')}</h2>
-    <button class="chip" onclick="toggleNotifSound()" title="${L('নোটিফিকেশন সাউন্ড','Notification sound')}">${notifSoundOn() ? '🔊' : '🔇'}</button>
+    <button class="allNotifSwitch ${notifSoundOn() ? 'on' : 'off'}" onclick="toggleNotifSound()"><span></span></button>
     ${unreadCount() ? `<button class="chip" onclick="markAllNotifsRead()">${L('সব পড়া হয়েছে','Mark all read')}</button>` : ''}</div>
-  <p class="muted" style="text-align:center;margin:4px 0 10px">🔊 ${L('নোটিফিকেশন এলে ভয়েসে বলবে:','Notification voice will say:')} “Come play NE Esports BD”</p>
+  <div class="allNotifRow"><b>🔔 ${L('সব নোটিফিকেশন','All Notifications')}</b>
+    <span class="muted">${notifSoundOn() ? L('চালু আছে — সব নোটিফিকেশন ও ভয়েস যাবে','ON — all notifications and voices will play') : L('বন্ধ আছে — কোনো নোটিফিকেশন যাবে না','OFF — no notifications will play')}</span></div>
   <div class="notifList">${list.map(n => `<button class="notifRow ${n.is_read ? '' : 'unread'}" onclick="openNotification(${n.id}, ${n.tournament_id || 'null'})">
     <span class="notifIcon">${notifIcon(n.type)}</span>
     <span class="notifMain"><b>${esc(n.title)}</b><span>${esc(n.body || '')}</span>
@@ -1682,6 +1683,7 @@ function playNotifSound(type, title) {
   if (!playNotifVoiceFile(type) && !speakNotifVoice(type)) playNotifChime(type);
 }
 function showNotifBanner(n) {
+  if (!notifSoundOn()) return; /* All Notifications OFF: nothing plays */
   playNotifSound(n.type, n.title);
   try { if (navigator.vibrate) navigator.vibrate(n.type === 'room' ? [250,100,250,100,400] : [140,60,140]); } catch {}
   showToast(n.title, n.body || '', 'success');

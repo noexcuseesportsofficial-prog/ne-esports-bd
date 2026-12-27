@@ -575,3 +575,12 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
 
 /* Camera button on ring removed — picture changes from Pen Edit */
 #avatarBtn{display:none!important}
+
+/* All Notifications switch */
+.allNotifSwitch{width:62px;height:34px;border-radius:99px;border:1px solid rgba(255,255,255,.55);position:relative;cursor:pointer;transition:.25s}
+.allNotifSwitch span{position:absolute;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:.25s;box-shadow:0 3px 10px rgba(0,0,0,.45)}
+.allNotifSwitch.on{background:linear-gradient(90deg,#16a34a,#22c55e)}
+.allNotifSwitch.on span{left:31px}
+.allNotifSwitch.off{background:rgba(255,255,255,.18)}
+.allNotifSwitch.off span{left:4px}
+.allNotifRow{text-align:center;margin:6px 0 14px;display:flex;flex-direction:column;gap:3px}
