@@ -809,7 +809,7 @@ async function shareApp() {
   if (!(await nativeShare('NE ESPORTS BD', text, SITE_URL))) copyText(SITE_URL, L('লিংক', 'Link'));
 }
 function supportPage() {
-  return `<div class="pageHead"><button class="backBtn" onclick="showPage('profile')">←</button><h2>${t('support')}</h2></div>
+  return `<div class="pageHead"><button class="backBtn" onclick="showPage('modes')">←</button><h2>🎧 ${t('support')}</h2></div>
   ${(state.support && state.support.url) ? `<a class="btn" href="${esc(state.support.url)}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">🎧 ${esc(state.support.label || L('সাপোর্টে যোগাযোগ করুন', 'Contact Support'))}</a>` : ''}
   <div class="card"><select id="s_kind"><option value="payment">Payment</option><option value="tournament">Tournament</option><option value="refund">Refund</option><option value="general">General</option></select>
   <textarea id="s_msg" rows="4" placeholder="${L('আপনার সমস্যা লিখুন', 'Describe your problem')}"></textarea>
@@ -2049,7 +2049,7 @@ function bottomNavHtml() {
     ? [['modes', '🎮', L('মোড', 'Modes')],
        ...(cz().leaderboardEnabled === false ? [] : [['ranking', '🏆', L('র‍্যাংক', 'Rank')]]),
        ['wallet', '👛', L('ওয়ালেট', 'Wallet')],
-       ['notifications', '🔔', L('নোটিফিকেশন', 'Alerts')],
+       ['support', '🎧', L('সাপোর্ট', 'Support')],
        ['profile', '👤', t('profile')]]
     : [['modes', '🎮', L('মোড', 'Modes')], ['login', '👤', t('login')], ['register', '📝', t('register')]];
   return items.map(([p, icon, label]) => {
