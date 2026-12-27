@@ -2590,7 +2590,7 @@ function rememberAccount() {
   if (!me || !token) return;
   const a = savedAccounts().filter(x => x.playerId !== me.playerId);
   a.unshift({ token, playerId: me.playerId, name: me.name, username: me.username, avatar: me.avatar || '' });
-  storeAccounts(a.slice(0, 5));
+  storeAccounts(a.slice(0, 2)); /* max 2 accounts */
 }
 async function switchAccount(playerId) {
   const acc = savedAccounts().find(x => x.playerId === playerId);
@@ -2599,7 +2599,20 @@ async function switchAccount(playerId) {
   page = 'modes'; await load(false); render();
   toast(L('অ্যাকাউন্ট বদলে গেছে: ', 'Switched to ') + (me ? me.name : acc.name));
 }
-function addAccount() { page = 'login'; render(); }
+function addAccount() {
+  if (savedAccounts().length >= 2) { toast(L('সর্বোচ্চ ২টা আইডি রাখা যাবে। আগে একটা রিমুভ করো।', 'Maximum 2 accounts. Remove one first.'), true); return; }
+  page = 'login'; render();
+}
+async function removeAccount(playerId, ev) {
+  if (ev) ev.stopPropagation();
+  const acc = savedAccounts().find(x => x.playerId === playerId);
+  if (acc && (!me || me.playerId !== playerId)) {
+    try { await fetch('/api/logout', { method: 'POST', headers: { authorization: 'Bearer ' + acc.token } }); } catch {}
+  }
+  storeAccounts(savedAccounts().filter(x => x.playerId !== playerId));
+  if (me && me.playerId === playerId) { await logoutCurrent(); return; }
+  render(); toast(L('আইডি রিমুভ হয়েছে', 'Account removed'));
+}
 async function logoutCurrent() {
   const cur = me ? me.playerId : null;
   try { await api('/api/logout', { method: 'POST' }); } catch {}
@@ -2613,9 +2626,10 @@ function accountsHtml() {
   const rows = a.map(x => `<div class="accRow ${me && me.playerId === x.playerId ? 'accOn' : ''}" onclick="switchAccount('${x.playerId}')">
     ${x.avatar ? `<img class="accAv" src="${x.avatar}">` : `<span class="accAv accAvTxt">${(x.name || '?')[0]}</span>`}
     <span class="accInfo"><b>${x.name}</b><small>${x.playerId}${me && me.playerId === x.playerId ? ' · ' + L('চলছে', 'Active') : ''}</small></span>
-    ${me && me.playerId === x.playerId ? '<span class="accTick">✓</span>' : ''}</div>`).join('');
+    ${me && me.playerId === x.playerId ? '<span class="accTick">✓</span>' : ''}
+    <button class="accRemove" onclick="removeAccount('${x.playerId}',event)">✕</button></div>`).join('');
   return `<div class="card accCard" id="accountsCard"><h3>👥 ${L('অ্যাকাউন্ট বদলাও', 'Switch Account')}</h3>${rows}
-    <button class="accAdd" onclick="addAccount()">➕ ${L('আরেকটা অ্যাকাউন্ট যোগ করো', 'Add another account')}</button>
+    ${a.length >= 2 ? `<p class="muted" style="margin:6px 0">${L('সর্বোচ্চ ২টা আইডি লগইন রাখা যাবে। নতুন আইডি যোগ করতে আগে একটা রিমুভ করো।', 'Maximum 2 accounts can stay logged in. Remove one to add another.')}</p>` : `<button class="accAdd" onclick="addAccount()">➕ ${L('আরেকটা অ্যাকাউন্ট যোগ করো', 'Add another account')}</button>`}
     <button class="accLogout" onclick="logoutCurrent()">🚪 ${L('এই অ্যাকাউন্ট লগ আউট', 'Log out this account')}</button></div>`;
 }
 const _renderAcc = render;
