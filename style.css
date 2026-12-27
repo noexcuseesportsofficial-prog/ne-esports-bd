@@ -681,3 +681,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
 .landBanner{width:min(340px,86vw);margin:0 auto;border-radius:26px;overflow:hidden;
   border:1px solid rgba(255,255,255,.5);box-shadow:0 22px 60px rgba(220,38,38,.45),inset 0 1px 0 rgba(255,255,255,.7)}
 .landBanner img{width:100%;display:block}
+
+/* No black shadow circle under the ring */
+.profileHead .avatar,.ppAvatar{background:transparent!important;box-shadow:none!important;overflow:visible!important}
+.profileHead .avatar>img,.ppAvatar>img{border-radius:50%!important;margin:0!important;width:100%!important;height:100%!important;object-fit:cover!important}
