@@ -667,3 +667,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
 .profileHead .avatar>img,.ppAvatar>img{opacity:1!important;filter:brightness(1.12) contrast(1.08) saturate(1.1)!important}
 .ownerHead::before{opacity:.55}
 .tierFrameSvg{z-index:2}
+
+/* Lighting strictly OUTSIDE the ring, never on the picture */
+.ownerHead::before{
+  -webkit-mask-image:radial-gradient(circle 92px at 50% 128px,transparent 98%,#000 100%);
+          mask-image:radial-gradient(circle 92px at 50% 128px,transparent 98%,#000 100%)}
+.profileHead .avatar,.ppAvatar{overflow:hidden;background:#070b1d!important}
+.profileHead .avatar>img,.ppAvatar>img{mix-blend-mode:normal!important}
