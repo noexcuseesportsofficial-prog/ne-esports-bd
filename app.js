@@ -2006,3 +2006,33 @@ render = async function () {
     }
   } catch (e) { /* pro blocks are decorative; never break the app */ }
 };
+
+/* ===== Liquid Glass update 2026-12-27 (iPhone-style) ===== */
+function bottomNavHtml() {
+  const items = me
+    ? [['modes', '🎮', L('মোড', 'Modes')],
+       ...(cz().leaderboardEnabled === false ? [] : [['ranking', '🏆', L('র‍্যাংক', 'Rank')]]),
+       ['wallet', '👛', L('ওয়ালেট', 'Wallet')],
+       ['notifications', '🔔', L('নোটিফিকেশন', 'Alerts')],
+       ['profile', '👤', t('profile')]]
+    : [['modes', '🎮', L('মোড', 'Modes')], ['login', '👤', t('login')]];
+  return items.map(([p, icon, label]) => {
+    const badge = (p === 'notifications' && unreadCount()) ? `<span class="glassBadge">${unreadCount() > 99 ? '99+' : unreadCount()}</span>` : '';
+    return `<button class="${page === p ? 'on' : ''}" onclick="showPage('${p}')"><span class="bIcon">${icon}${badge}</span><span class="bLabel">${label}</span></button>`;
+  }).join('');
+}
+/* Floating liquid-glass refresh button */
+(function () {
+  if (!IS_APP || ADMIN_ROUTE || document.getElementById('glassRefresh')) return;
+  const b = document.createElement('button');
+  b.id = 'glassRefresh';
+  b.innerHTML = '⟳';
+  b.title = L('রিফ্রেশ', 'Refresh');
+  b.onclick = async () => {
+    b.classList.add('spinning');
+    try { if (window.__pullRefresh) await window.__pullRefresh(); else await load(); }
+    catch (e) {}
+    setTimeout(() => b.classList.remove('spinning'), 600);
+  };
+  document.body.appendChild(b);
+})();

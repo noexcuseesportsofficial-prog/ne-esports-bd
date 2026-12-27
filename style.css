@@ -396,3 +396,27 @@ body{overflow-x:clip;overflow-y:visible;touch-action:pan-y;-webkit-overflow-scro
 .proLevelRow{display:flex;justify-content:space-between;font-weight:800;margin-bottom:6px}
 .modeCard{animation:proFade .4s ease both}
 .landDownload{position:relative;overflow:hidden}
+
+/* ===== Liquid Glass (iPhone-style) 2026-12-27 ===== */
+body{background:radial-gradient(700px 500px at 85% -5%,rgba(6,214,233,.20),transparent 60%),radial-gradient(700px 550px at -10% 30%,rgba(139,92,246,.22),transparent 60%),radial-gradient(600px 500px at 110% 85%,rgba(219,39,119,.12),transparent 60%),#070812;background-attachment:fixed;padding-bottom:112px}
+header{background:rgba(16,17,40,.45);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border-bottom:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 10px 30px rgba(0,0,0,.35)}
+#bottomNav{left:14px;right:14px;bottom:calc(12px + env(safe-area-inset-bottom));border-radius:34px;padding:8px 6px;background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.05) 45%,rgba(6,214,233,.10));backdrop-filter:blur(26px) saturate(190%);-webkit-backdrop-filter:blur(26px) saturate(190%);border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -12px 24px rgba(255,255,255,.06),0 18px 44px rgba(0,0,0,.55);justify-content:space-around;z-index:60}
+#bottomNav button{position:relative;flex:1;padding:7px 2px;border-radius:26px;color:#dfe3ff;font-size:11px;font-weight:700;transition:all .25s}
+#bottomNav button .bIcon{position:relative;font-size:22px;line-height:1.15;filter:drop-shadow(0 2px 6px rgba(0,0,0,.45))}
+#bottomNav button.on{color:#fff;background:linear-gradient(160deg,rgba(255,255,255,.34),rgba(255,255,255,.10));border:1px solid rgba(255,255,255,.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.65),0 8px 22px rgba(6,214,233,.35)}
+#bottomNav button:active{transform:scale(.93)}
+.glassBadge{position:absolute;top:-6px;right:-14px;background:#ef4444;color:#fff;font-size:10px;font-weight:900;border-radius:99px;padding:1px 6px;border:1.5px solid rgba(255,255,255,.7)}
+#glassRefresh{position:fixed;right:16px;bottom:calc(104px + env(safe-area-inset-bottom));z-index:59;width:52px;height:52px;border-radius:50%;font-size:26px;color:#fff;cursor:pointer;background:linear-gradient(160deg,rgba(255,255,255,.30),rgba(255,255,255,.07));backdrop-filter:blur(22px) saturate(190%);-webkit-backdrop-filter:blur(22px) saturate(190%);border:1px solid rgba(255,255,255,.42);box-shadow:inset 0 1px 0 rgba(255,255,255,.65),0 14px 34px rgba(0,0,0,.5)}
+#glassRefresh:active{transform:scale(.92)}
+#glassRefresh.spinning{animation:ptrRot .6s linear infinite}
+.card,.matchCard,.modeCard,.menuRow,.balanceCard,.walletCard,details,.proHero{background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03) 50%,rgba(37,99,235,.08));backdrop-filter:blur(18px) saturate(170%);-webkit-backdrop-filter:blur(18px) saturate(170%);border:1px solid rgba(255,255,255,.20);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 14px 36px rgba(0,0,0,.42)}
+.matchCard{color:#fff}
+.menuRow{color:#fff;width:100%}
+.bellBtn,.chipBalance,.lang,.backBtn,.iconBtn{background:linear-gradient(160deg,rgba(255,255,255,.26),rgba(255,255,255,.07));backdrop-filter:blur(18px) saturate(180%);-webkit-backdrop-filter:blur(18px) saturate(180%);border:1px solid rgba(255,255,255,.38);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 8px 22px rgba(0,0,0,.35);color:#fff}
+.chipBalance{color:#fff}
+#ptrIndicator{background:linear-gradient(160deg,rgba(255,255,255,.28),rgba(255,255,255,.08));backdrop-filter:blur(24px) saturate(190%);-webkit-backdrop-filter:blur(24px) saturate(190%);border:1px solid rgba(255,255,255,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 16px 40px rgba(0,0,0,.5)}
+.joinBar{background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.05));backdrop-filter:blur(24px) saturate(190%);-webkit-backdrop-filter:blur(24px) saturate(190%);border:1px solid rgba(255,255,255,.30);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 18px 44px rgba(0,0,0,.55)}
+.chip{background:linear-gradient(160deg,rgba(255,255,255,.18),rgba(255,255,255,.05));backdrop-filter:blur(14px) saturate(170%);-webkit-backdrop-filter:blur(14px) saturate(170%);border:1px solid rgba(255,255,255,.28);color:#fff}
+.chip.on{background:linear-gradient(90deg,rgba(139,92,246,.85),rgba(6,214,233,.85));color:#fff}
+.avatar{box-shadow:inset 0 2px 0 rgba(255,255,255,.6),0 12px 30px rgba(139,92,246,.5)}
+@media(min-width:900px){#glassRefresh{display:none}body{padding-bottom:0}}
