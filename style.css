@@ -694,3 +694,4 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
 /* Remove black shadow ring around avatar completely */
 .profileHead .avatar::before,.profileHead .avatar::after,.ppAvatar::before,.ppAvatar::after,
 .avatar::before,.avatar::after{content:none!important;display:none!important;background:none!important;box-shadow:none!important;animation:none!important}
+.avatar{background:transparent!important;border:0!important;animation:none!important}
