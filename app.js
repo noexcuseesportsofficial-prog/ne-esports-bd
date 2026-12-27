@@ -2490,7 +2490,7 @@ render = async function () {
 
 /* ===== Liquid Glass dock: iPhone-smooth continuous slide ===== */
 (function () {
-  let dragging = false, raf = 0, lastX = 0;
+  let dragging = false, raf = 0, lastX = 0, downX = 0, suppressClick = false;
   const nav = () => document.querySelector('#bottomNav');
   function pill() {
     const n = nav(); if (!n) return null;
@@ -2508,9 +2508,10 @@ render = async function () {
     const w = btns[0].offsetWidth;
     const target = Math.max(w / 2 + 6, Math.min(r.width - w / 2 - 6, lastX - r.left));
     if (pos === null) pos = target;
-    /* jelly spring: pill stretches while travelling, settles round (space slider style) */
-    vel += (target - pos) * 0.32; vel *= 0.62; pos += vel;
-    const stretch = Math.min(0.85, Math.abs(target - pos) / (w * 0.9));
+    /* direct follow, stretch from finger speed only: no spring, no oscillation */
+    const delta = target - pos; pos = target;
+    vel = vel * 0.55 + Math.abs(delta) * 0.45;
+    const stretch = Math.min(0.8, vel / (w * 0.55));
     const pw = w * (1 + stretch);
     const x = Math.max(4, Math.min(r.width - pw - 4, pos - pw / 2));
     p.style.width = pw.toFixed(1) + 'px';
@@ -2524,7 +2525,7 @@ render = async function () {
       if (icon) icon.style.transform = 'scale(' + (1.28 - d * 0.28).toFixed(3) + ') translateY(' + (-3 + d * 3).toFixed(1) + 'px)';
       b.style.opacity = String(1 - d * 0.35);
     });
-    if (dragging || Math.abs(target - pos) > 0.4 || Math.abs(vel) > 0.4) raf = requestAnimationFrame(paint);
+    if (dragging && vel > 0.6) raf = requestAnimationFrame(paint);
   }
   function queue(x) { lastX = x; if (!raf) raf = requestAnimationFrame(paint); }
   function nearestBtn() {
@@ -2541,7 +2542,7 @@ render = async function () {
     const n = nav(); if (!n) return;
     const el = document.elementFromPoint(e.clientX, e.clientY);
     if (!el || !el.closest || !el.closest('#bottomNav')) return;
-    dragging = true; pos = null; vel = 0; n.classList.add('dockSliding'); queue(e.clientX);
+    dragging = true; downX = e.clientX; pos = null; vel = 0; n.classList.add('dockSliding'); queue(e.clientX);
   }, { passive: true });
   document.addEventListener('pointermove', e => { if (dragging) queue(e.clientX); }, { passive: true });
   ['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, e => {
@@ -2553,6 +2554,14 @@ render = async function () {
       const p = n.querySelector('.dockPill'); if (p) p.style.opacity = '0';
       n.querySelectorAll('button').forEach(b => { b.style.opacity = ''; const i = b.querySelector('.bIcon'); if (i) i.style.transform = ''; });
     }
+    if (Math.abs(lastX - downX) > 12) suppressClick = true;
     if (btn && !btn.classList.contains('on')) { if (navigator.vibrate) navigator.vibrate(10); btn.click(); }
   }, { passive: true }));
+  document.addEventListener('click', e => {
+    if (suppressClick && e.target.closest && e.target.closest('#bottomNav')) {
+      /* only swallow the browser's own tap-click, not our programmatic one */
+      if (e.isTrusted) { e.preventDefault(); e.stopPropagation(); }
+      suppressClick = false;
+    }
+  }, true);
 })();
