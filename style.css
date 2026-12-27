@@ -629,3 +629,13 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
 
 .saveLoginRow{display:flex;gap:10px;align-items:center;padding:10px 4px;font-weight:600;cursor:pointer}
 .saveLoginRow input{width:20px;height:20px;accent-color:#06D6E9}
+
+/* Round liquid-glass tick / reject buttons */
+.glassRoundBtn{width:40px;height:40px;border-radius:50%;flex:none;display:inline-flex;align-items:center;justify-content:center;
+  font-size:17px;font-weight:900;cursor:pointer;color:#fff;
+  background:linear-gradient(160deg,rgba(255,255,255,.38),rgba(255,255,255,.08));
+  border:1px solid rgba(255,255,255,.65);backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 8px 22px rgba(6,214,233,.35);transition:transform .15s}
+.glassRoundBtn:active{transform:scale(.9)}
+.accTickBtn{color:#4ade80;text-shadow:0 0 12px rgba(74,222,128,.9)}
+.accRemove{color:#fda4af!important;background:linear-gradient(160deg,rgba(244,63,94,.35),rgba(244,63,94,.1))!important;border-color:rgba(253,164,175,.65)!important}
