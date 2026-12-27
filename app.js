@@ -1541,12 +1541,17 @@ function getNotifAudio() {
 try { getNotifAudio().load(); } catch {}
 function notifSoundOn() { return localStorage.getItem('notifSound') !== 'off'; }
 function toggleNotifSound() {
-  localStorage.setItem('notifSound', notifSoundOn() ? 'off' : 'on');
-  if (notifSoundOn()) { unlockAudio(true); playNotifSound('gift'); }
-  else {
-    try { if (notifAudio) { notifAudio.pause(); notifAudio.currentTime = 0; } } catch {}
-    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch {}
-  }
+  const turningOn = !notifSoundOn();
+  localStorage.setItem('notifSound', turningOn ? 'on' : 'off');
+  unlockAudio(true);
+  /* Confirmation voice always speaks: ON -> "All notifications on",
+     OFF -> "All notifications off" (then everything stays silent). */
+  try {
+    if (notifAudio) { notifAudio.pause(); notifAudio.currentTime = 0; }
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    const a = new Audio(turningOn ? '/voice-notif-on.mp3' : '/voice-notif-off.mp3');
+    a.volume = 1; a.play().catch(() => {});
+  } catch {}
   render();
 }
 function pickNotifVoice() {
