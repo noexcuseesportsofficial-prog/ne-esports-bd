@@ -2496,19 +2496,37 @@ render = async function () {
     dockDragging = true; lastDockBtn = btn;
     const nav = document.querySelector('#bottomNav');
     if (nav) nav.classList.add('dockSliding');
+    moveDockPill(e);
   }, { passive: true });
+  let dockTimer = null;
+  function moveDockPill(e) {
+    const nav = document.querySelector('#bottomNav');
+    if (!nav) return;
+    let pill = nav.querySelector('.dockPill');
+    if (!pill) { pill = document.createElement('span'); pill.className = 'dockPill'; nav.prepend(pill); }
+    const r = nav.getBoundingClientRect();
+    const btns = nav.querySelectorAll('button');
+    const w = btns.length ? btns[0].offsetWidth : 64;
+    const x = Math.max(6, Math.min(r.width - w - 6, e.clientX - r.left - w / 2));
+    pill.style.width = w + 'px';
+    pill.style.transform = 'translateX(' + x + 'px)';
+    pill.style.opacity = '1';
+  }
   document.addEventListener('pointermove', e => {
     if (!dockDragging) return;
+    moveDockPill(e); /* buttery pill follows the finger */
     const btn = dockBtnFromEvent(e);
     if (btn && btn !== lastDockBtn) {
       lastDockBtn = btn;
-      if (navigator.vibrate) navigator.vibrate(12);
-      btn.click(); /* slide onto a tab = open it */
+      if (navigator.vibrate) navigator.vibrate(8);
+      clearTimeout(dockTimer);
+      dockTimer = setTimeout(() => { if (dockDragging && lastDockBtn === btn) btn.click(); }, 90);
     }
   }, { passive: true });
   ['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, () => {
     dockDragging = false; lastDockBtn = null;
     const nav = document.querySelector('#bottomNav');
-    if (nav) nav.classList.remove('dockSliding');
+    if (nav) { nav.classList.remove('dockSliding'); const pill = nav.querySelector('.dockPill'); if (pill) pill.style.opacity = '0'; }
+    if (lastDockBtn) lastDockBtn.click();
   }, { passive: true }));
 })();
