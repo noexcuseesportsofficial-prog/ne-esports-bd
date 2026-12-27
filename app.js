@@ -1478,7 +1478,6 @@ async function confirmJoin(id) {
     const r = await api('/api/join', { method: 'POST', body: { tournamentId: id, teamSize: joinTeamSize, gameNames: names } });
     joinOpen = false;
     toastOk(L('ম্যাচে জয়েন সফল হয়েছে', 'Successfully joined the match') + ' · ৳' + r.totalFee);
-    playNotifSound('join');
     await load();
   } catch (e) { toastErr(e.message); }
 }
@@ -1661,6 +1660,7 @@ function playNotifVoiceFile(type) {
 }
 function actionVoiceUrl(type, title) {
   const rejected = /❌|rejected|বাতিল/i.test(title || '');
+  if (type === 'join') return '/voice-joined.mp3';
   if (type === 'deposit') return rejected ? '/voice-deposit-reject.mp3' : '/voice-deposit-ok.mp3';
   if (type === 'withdraw') return rejected ? '/voice-withdraw-reject.mp3' : '/voice-withdraw-ok.mp3';
   return NOTIF_VOICE_URL; /* join / room / others: Come play NE Esports BD */
