@@ -2045,9 +2045,8 @@ render = async function () {
 
 /* ===== Liquid Glass update 2026-12-27 (iPhone-style) ===== */
 function openSupport() {
-  const url = state && state.support && state.support.url;
-  if (url) { window.location.href = url; return; }
-  showPage('support');
+  const url = (state && state.support && state.support.url) || 'https://t.me/NE_ESPORTS_BD';
+  window.location.href = url;
 }
 function bottomNavHtml() {
   const items = me
