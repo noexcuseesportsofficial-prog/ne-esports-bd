@@ -744,3 +744,15 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
 .allModesGate{display:block;width:100%;padding:0;margin:6px 0 0;border:0;background:transparent;cursor:pointer}
 .allModesGate img{display:block;width:100%;height:auto;border-radius:26px}
 .allModesGate:active{transform:scale(.985)}
+
+/* Payment logos: bKash logo for bKash, Nagad logo for Nagad (approved demo) */
+.payLogoRow{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0 16px}
+.payLogoCard{position:relative;background:#fff;border:2px solid #ddd;border-radius:18px;padding:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;min-height:86px}
+.payLogoCard.on{border-width:4px;box-shadow:0 8px 22px rgba(0,0,0,.35)}
+.payLogoImg{width:100%;height:auto;display:block;border-radius:10px}
+.payLogoName{font-size:22px;font-weight:900;color:#111}
+.payNumRow{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);border-radius:18px;padding:10px 12px;margin:0 0 12px}
+.payLogoChip{background:#fff;border-radius:12px;padding:5px 8px;width:132px;flex:none;display:flex;align-items:center;justify-content:center;color:#111}
+.payNumText{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.payNumText span{color:#c7d2fe;font-weight:700;word-break:break-all}
+.chanLogoImg{width:100%;height:auto;display:block;border-radius:10px}

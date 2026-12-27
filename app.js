@@ -253,7 +253,7 @@ function walletPage() {
     <button class="btn" onclick="doWithdraw()">${t('submit')}</button></div></div>
   <div class="card"><h3>${t('history')}</h3><table>${me.transactions.map(x => `<tr><td>${esc(x.type)}</td><td>৳${x.amount}</td><td>${esc(x.status)}</td><td class="muted">${esc((x.created_at || '').slice(0, 10))}</td></tr>`).join('')}</table></div>`;
 }
-async function doDeposit() { try { await api('/api/deposit', { method: 'POST', body: { method: $('#d_method').value, amount: $('#d_amount').value, sender: $('#d_sender').value, trxid: $('#d_trxid').value } }); toast('✅'); await load(); } catch (e) { toast(e.message); } }
+async function doDeposit() { try { await api('/api/deposit', { method: 'POST', body: { method: depositMethod, amount: $('#d_amount').value, sender: $('#d_sender').value, trxid: $('#d_trxid').value } }); toast('✅'); await load(); } catch (e) { toast(e.message); } }
 async function doWithdraw() { try { await api('/api/withdraw', { method: 'POST', body: { method: $('#w_method').value, amount: $('#w_amount').value, number: $('#w_number').value } }); toast('✅'); await load(); } catch (e) { toast(e.message); } }
 
 function profilePage() {
@@ -854,16 +854,22 @@ function statementsPage() {
   <div class="card">${list.map(txRow).join('') || '<p class="muted">—</p>'}</div>`;
 }
 /* --- Deposit / Withdraw / Gift --- */
+const PAY_LOGO = { bKash: '/pay-logo-bkash.jpg?v=1', Nagad: '/pay-logo-nagad.jpg?v=1' };
+const PAY_COLOR = { bKash: '#e2136e', Nagad: '#f6921e', Rocket: '#7b1fa2' };
+let depositMethod = '';
+function payLogoImg(name, cls) { return PAY_LOGO[name] ? `<img class="${cls || 'payLogoImg'}" src="${PAY_LOGO[name]}" alt="${esc(name)}">` : ''; }
 function depositPage() {
   const methods = state.paymentMethods || [];
   if (depositStep === 1) return `<div class="pageHead"><button class="backBtn" onclick="showPage('wallet')">←</button><h2>${L('ডিপোজিট', 'Deposit')}</h2></div>
   <div class="card formCard"><label>${L('পরিমাণ', 'Amount')}</label><input id="d_amount" type="number" placeholder="Amount" value="${esc(depositAmount)}">
   <button class="btn bigBtn" onclick="depositNext()">${L('এগিয়ে যান', 'CONTINUE')}</button>
   <p class="muted" style="text-align:center">${methods.length ? L('কিভাবে টাকা ডিপোজিট করবেন? ' + methods.map(m => m.name).join('/') + '-এ Send Money করে TrxID দিন, অ্যাডমিন যাচাই করে ওয়ালেটে যোগ করবেন।', 'How to deposit? Send Money via ' + methods.map(m => m.name).join('/') + ', submit TrxID, admin verifies and credits your wallet.') : L('এখন কোনো পেমেন্ট মেথড চালু নেই, পরে আবার চেষ্টা করুন।', 'No payment method is available right now, please try later.')}</p></div>`;
+  if (methods.length && !methods.some(m => m.name === depositMethod)) depositMethod = methods[0].name;
   return `<div class="pageHead"><button class="backBtn" onclick="depositStep=1;render()">←</button><h2>${L('ডিপোজিট', 'Deposit')} · ৳${esc(depositAmount)}</h2></div>
   <div class="card formCard">
-    ${methods.map(m => `<p><b>${esc(m.name)}:</b> ${esc(m.number)} <button class="iconBtn" onclick="copyText('${esc(m.number)}','${esc(m.name)}')">⧉</button> <span class="muted">${esc(m.instructions)}</span></p>`).join('') || `<p class="muted">${L('এখন কোনো পেমেন্ট মেথড চালু নেই।', 'No payment method is available right now.')}</p>`}
-    <label>${t('method')}</label><select id="d_method">${methods.map(m => `<option>${esc(m.name)}</option>`).join('')}</select>
+    <label>${t('method')}</label>
+    <div class="payLogoRow">${methods.map(m => `<button class="payLogoCard ${depositMethod === m.name ? 'on' : ''}" style="border-color:${PAY_COLOR[m.name] || '#2563eb'}" onclick="depositMethod='${esc(m.name)}';render()">${payLogoImg(m.name) || `<span class="payLogoName">${esc(m.name)}</span>`}${depositMethod === m.name ? `<span class="chanCheck" style="background:${PAY_COLOR[m.name] || '#2563eb'}">✓</span>` : ''}</button>`).join('') || `<p class="muted">${L('এখন কোনো পেমেন্ট মেথড চালু নেই।', 'No payment method is available right now.')}</p>`}</div>
+    ${methods.map(m => `<div class="payNumRow"><span class="payLogoChip">${payLogoImg(m.name) || `<b>${esc(m.name)}</b>`}</span><span class="payNumText"><b>${esc(m.name)}</b><span>${esc(m.number)}</span>${m.instructions ? `<small class="muted">${esc(m.instructions)}</small>` : ''}</span><button class="iconBtn" onclick="copyText('${esc(m.number)}','${esc(m.name)}')">⧉</button></div>`).join('')}
     <label>${t('sender')}</label><input id="d_sender">
     <label>${t('trxid')}</label><input id="d_trxid">
     <button class="btn bigBtn" onclick="doDeposit2()">${t('submit')}</button></div>`;
@@ -874,7 +880,7 @@ function depositNext() {
   depositStep = 2; render();
 }
 async function doDeposit2() {
-  try { await api('/api/deposit', { method: 'POST', body: { method: $('#d_method').value, amount: depositAmount, sender: $('#d_sender').value, trxid: $('#d_trxid').value } });
+  try { await api('/api/deposit', { method: 'POST', body: { method: depositMethod, amount: depositAmount, sender: $('#d_sender').value, trxid: $('#d_trxid').value } });
     toastOk(L('ডিপোজিট রিকোয়েস্ট পাঠানো হয়েছে, অ্যাডমিন যাচাই করবেন', 'Deposit request sent, admin will verify')); depositStep = 1; await load(); showPage('wallet');
   } catch (e) { toastErr(e.message); }
 }
@@ -886,7 +892,7 @@ function withdrawPage() {
   return `<div class="pageHead"><button class="backBtn" onclick="showPage('wallet')">←</button><h2>${L('উত্তোলন', 'Withdraw')}</h2></div>
   <div class="card formCard"><p class="muted" style="text-align:center">${L('পেমেন্ট চ্যানেল বেছে নিন', 'Choose your payment channel')}</p>
     <div class="chanRow">${chans.map(([name, color, glyph]) => `<button class="chanCard ${withdrawChannel === name ? 'on' : ''}" onclick="withdrawChannel='${name}';render()">
-      <span class="chanLogo" style="background:${color}">${glyph}</span><span>${name}</span>${withdrawChannel === name ? '<span class="chanCheck">✓</span>' : ''}</button>`).join('') || `<p class="muted">${L('এখন কোনো পেমেন্ট মেথড চালু নেই।', 'No payment method is available right now.')}</p>`}</div>
+      ${PAY_LOGO[name] ? payLogoImg(name, 'chanLogoImg') : `<span class="chanLogo" style="background:${color}">${glyph}</span><span>${name}</span>`}${withdrawChannel === name ? '<span class="chanCheck">✓</span>' : ''}</button>`).join('') || `<p class="muted">${L('এখন কোনো পেমেন্ট মেথড চালু নেই।', 'No payment method is available right now.')}</p>`}</div>
     <label>${L('আপনার ওয়ালেট নম্বর', 'Enter your Wallet Number:')}</label><input id="w_number" type="tel">
     <label>${L('পরিমাণ', 'Amount')}</label><input id="w_amount" type="number">
     <button class="btn bigBtn redBtn" onclick="doWithdraw2()">${L('উত্তোলন করুন', 'WITHDRAW')}</button>
