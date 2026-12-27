@@ -365,3 +365,9 @@ button:active{transform:scale(.97)}
 img{content-visibility:auto}
 
 .cardBtnRow{display:flex;gap:8px}.cardBtnRow .viewMore{flex:1}.emptyModeCard{text-align:center;padding:28px 18px}.emptyModeBtns{display:flex;gap:10px;justify-content:center;margin-top:14px}.emptyModeBtns .btn{opacity:.55}
+
+/* Scroll fix (2026-12-27): overflow-x:hidden on html+body broke vertical
+   scrolling in the Android WebView (site + admin). clip does not create a
+   scroll container, so up/down scroll works again. */
+html{overflow-x:visible;overflow-y:auto}
+body{overflow-x:clip;overflow-y:visible;touch-action:pan-y;-webkit-overflow-scrolling:touch}
