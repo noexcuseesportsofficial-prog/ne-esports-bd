@@ -650,3 +650,13 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
 .rejectAgree,.rejectCancel{width:100%;padding:13px;border-radius:16px;border:0;font-weight:800;cursor:pointer;margin-top:8px}
 .rejectAgree{background:linear-gradient(90deg,#f43f5e,#db2777);color:#fff}
 .rejectCancel{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35)}
+
+/* Neat profile banner: spaced out, big frames never clutter (all tiers + Owner) */
+.profileHead,.ppHead{display:flex!important;flex-direction:column!important;align-items:center!important;text-align:center!important;
+  gap:6px!important;padding:54px 18px 22px!important;margin:10px 0 16px!important;border-radius:28px;overflow:visible}
+.profileHead .avatar,.ppAvatar{margin:0 auto 26px!important;flex:none}
+.profileHead h2,.ppHead h2{margin:4px 0 2px!important;font-size:27px;line-height:1.25;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+.profileHead .muted,.ppHead .muted{font-size:14px;line-height:1.55;word-break:break-all}
+.profileHead .uidRow{justify-content:center;margin-top:8px;gap:10px}
+.profileHead .penEditBtn{margin-top:12px}
+.ppHead .ppStats{margin-top:14px}
