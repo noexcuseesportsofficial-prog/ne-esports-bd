@@ -526,7 +526,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
 /* Premium tier avatar frames */
 .framedAvatar{position:relative;overflow:visible!important;background:none!important;border:0!important;animation:none}
 .framedAvatar>img{position:relative;z-index:1}
-.tierFrameSvg{position:absolute;left:50%;top:50%;width:196%;height:196%;transform:translate(-50%,-53%);z-index:2;pointer-events:none;filter:drop-shadow(0 8px 20px rgba(0,0,0,.6))}
+.tierFrameSvg{position:absolute;left:50%;top:50%;width:178%;height:178%;transform:translate(-50%,-53%);z-index:2;pointer-events:none;filter:drop-shadow(0 8px 20px rgba(0,0,0,.6))}
 .tier-diamond .tierFrameSvg,.tier-heroic .tierFrameSvg{filter:drop-shadow(0 0 16px rgba(56,189,248,.75)) drop-shadow(0 8px 20px rgba(0,0,0,.6))}
 .tier-heroic .tierFrameSvg{filter:drop-shadow(0 0 18px rgba(249,115,22,.85)) drop-shadow(0 8px 20px rgba(0,0,0,.6))}
 .tier-master .tierFrameSvg{filter:drop-shadow(0 0 20px rgba(192,132,252,.9)) drop-shadow(0 8px 20px rgba(0,0,0,.6))}

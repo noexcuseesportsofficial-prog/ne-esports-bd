@@ -2319,13 +2319,13 @@ function tierFrameSvg(cls) {
   const gid = 'tg-' + cls;
   let feathers = '';
   for (let i = 0; i < f.wings; i++) {
-    const y = 118 - i * 22, len = (58 + i * 13) * f.scale, lift = 26 + i * 16;
+    const y = 122 - i * 17, len = (40 + i * 10) * f.scale, lift = 30 + i * 15;
     feathers += `<path d="M62 ${y} L${62 - len} ${y - lift} L${58 - len * .55} ${y + 6} L${62 - len * .8} ${y + 18} L64 ${y + 22} Z" fill="url(#${gid})" stroke="${f.c1}" stroke-width="2"/>`;
     feathers += `<path d="M138 ${y} L${138 + len} ${y - lift} L${142 + len * .55} ${y + 6} L${138 + len * .8} ${y + 18} L136 ${y + 22} Z" fill="url(#${gid})" stroke="${f.c1}" stroke-width="2"/>`;
   }
   let crown = '';
   if (f.crown) {
-    const w = 34 + f.crown * 12, h = 20 + f.crown * 9, cy = 46 - f.crown * 4;
+    const w = 24 + f.crown * 8, h = 15 + f.crown * 6, cy = 40 - f.crown * 3;
     crown = `<path d="M${100 - w} ${cy + h} L${100 - w - 6} ${cy - 8} L${100 - w * .45} ${cy + 8} L100 ${cy - h} L${100 + w * .45} ${cy + 8} L${100 + w + 6} ${cy - 8} L${100 + w} ${cy + h} Z" fill="url(#${gid})" stroke="${f.c1}" stroke-width="2.5"/>`;
   }
   const gem = f.gem ? `<path d="M100 158 L112 172 L100 190 L88 172 Z" fill="${f.c2}" stroke="${f.c3}" stroke-width="2"/>` : '';
