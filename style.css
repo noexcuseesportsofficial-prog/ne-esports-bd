@@ -724,3 +724,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
 .secText b{font-size:27px}.secText small{opacity:.92;font-size:15px}
 .secJoin{background:#fff;color:#111;font-weight:900;border-radius:99px;padding:6px 14px;width:max-content}
 .secModes{margin:-4px 0 18px}
+
+/* 2x2 section boxes */
+.secGrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.secBanner{flex-direction:column;text-align:center;padding:0 0 16px;gap:10px}
+.secLogo{width:100%;height:150px;border-radius:26px 26px 0 0;border:0}
+.secText{align-items:center;padding:0 10px}
+.secText b{font-size:22px}.secModes{grid-column:1/-1}
