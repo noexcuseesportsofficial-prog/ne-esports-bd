@@ -739,3 +739,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
 .modeCard .modeImg{aspect-ratio:720/520;object-fit:cover;border-radius:24px 24px 0 0}
 .modeCard .modeName{display:none}
 .modeCard .modeCount{margin:16px auto 0;padding:5px 16px;font-size:14px;font-weight:700;color:#c7d2fe;background:rgba(99,102,241,.28);border:1px solid rgba(165,180,252,.45)}
+
+/* All Modes single box (approved demo): only this box first, tap opens all 17 */
+.allModesGate{display:block;width:100%;padding:0;margin:6px 0 0;border:0;background:transparent;cursor:pointer}
+.allModesGate img{display:block;width:100%;height:auto;border-radius:26px}
+.allModesGate:active{transform:scale(.985)}

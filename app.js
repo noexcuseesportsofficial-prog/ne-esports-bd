@@ -729,9 +729,11 @@ function modeArt(m) {
   const img = MODE_IMG[m] || 'mode-thumb/br-solo.jpg?v=1';
   return `<img class="modeSvg modeImg" src="/${img}" alt="${esc(m)}" loading="lazy">`;
 }
+let allModesOpen = false;
+function openAllModes() { allModesOpen = true; render(); window.scrollTo(0, 0); }
 function modesPage() {
-  return `<div class="pageHead"><h2>🎮 ${L('মোড সিলেক্ট করুন', 'Select Mode')}</h2></div>
-  <div class="modeGrid">${state.modes.map(m => `<button class="modeCard" onclick="openMode('${m.replace(/'/g, "\\'")}')">${modeArt(m)}
+  if (!allModesOpen) return `<button class="allModesGate" onclick="openAllModes()" aria-label="NE ESPORTS BD ALL MODES - Tap to open"><img src="/all-modes-box.jpg?v=1" alt="NE ESPORTS BD ALL MODES"></button>`;
+  return `<div class="modeGrid">${state.modes.map(m => `<button class="modeCard" onclick="openMode('${m.replace(/'/g, "\\'")}')">${modeArt(m)}
     <div class="modeName">${esc(m.toUpperCase())}</div>
     <div class="modeCount">${(state.modeCounts && state.modeCounts[m]) || 0} ${L('টা ম্যাচ আছে', 'matches available')}</div></button>`).join('')}</div>`;
 }
@@ -1144,6 +1146,7 @@ function homePage() {
 }
 
 function showPage(p) {
+  if (p === 'modes' || p === 'home') allModesOpen = false;
   if (ADMIN_ROUTE) page = ['login','otp','admin'].includes(p) ? p : 'admin';
   else if (!IS_APP) page = LANDING_PAGES.includes(p) ? p : 'home';
   else if (!me && !APP_PUBLIC_PAGES.includes(p)) page = 'login';
@@ -1997,7 +2000,7 @@ render = async function () {
   await _renderPro();
   try {
     const app = document.getElementById('app'); if (!app || !state) return;
-    if (IS_APP && page === 'modes' && me && !document.getElementById('proHero'))
+    if (IS_APP && page === 'modes' && allModesOpen && me && !document.getElementById('proHero'))
       app.insertAdjacentHTML('afterbegin', proHeroHtml());
     if (!IS_APP && !ADMIN_ROUTE && page === 'home' && !document.getElementById('proFeatures')) {
       const feats = [
@@ -2172,7 +2175,7 @@ render = async function () {
     if (!IS_APP || !me) return;
     const app = document.getElementById('app'); if (!app) return;
     if (page === 'playerProfile') { app.innerHTML = playerProfileHtml(); return; }
-    if ((page === 'modes' || page === 'ranking') && !document.getElementById('playerSearch')) {
+    if (((page === 'modes' && allModesOpen) || page === 'ranking') && !document.getElementById('playerSearch')) {
       const hero = document.getElementById('proHero');
       if (hero) hero.insertAdjacentHTML('afterend', playerSearchHtml());
       else app.insertAdjacentHTML('afterbegin', playerSearchHtml());
