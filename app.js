@@ -2586,8 +2586,10 @@ render = async function () {
 /* ===== Multi-account switcher (Facebook-style) ===== */
 function savedAccounts() { try { return JSON.parse(localStorage.getItem('accounts') || '[]'); } catch { return []; } }
 function storeAccounts(a) { localStorage.setItem('accounts', JSON.stringify(a)); }
+function saveLoginOn() { return localStorage.getItem('saveLogin') !== '0'; }
+function setSaveLogin(on) { localStorage.setItem('saveLogin', on ? '1' : '0'); if (!on && me) storeAccounts(savedAccounts().filter(x => x.playerId !== me.playerId)); render(); }
 function rememberAccount() {
-  if (!me || !token) return;
+  if (!me || !token || !saveLoginOn()) return;
   const a = savedAccounts().filter(x => x.playerId !== me.playerId);
   a.unshift({ token, playerId: me.playerId, name: me.name, username: me.username, avatar: me.avatar || '' });
   storeAccounts(a.slice(0, 2)); /* max 2 accounts */
@@ -2615,6 +2617,16 @@ async function removeAccount(playerId, ev) {
 }
 async function logoutCurrent() {
   const cur = me ? me.playerId : null;
+  if (saveLoginOn()) {
+    /* saved: keep this ID logged in on the phone, just switch away.
+       Coming back needs no code and no password. */
+    rememberAccount();
+    const rest = savedAccounts().filter(x => x.playerId !== cur);
+    if (rest.length) { token = rest[0].token; localStorage.setItem('token', token); page = 'modes'; await load(false); render(); }
+    else { page = 'login'; render(); }
+    toast(L('লগইন তথ্য সেভ আছে, পরে কোড-পাসওয়ার্ড লাগবে না', 'Login saved, no code or password needed later'));
+    return;
+  }
   try { await api('/api/logout', { method: 'POST' }); } catch {}
   const rest = savedAccounts().filter(x => x.playerId !== cur);
   storeAccounts(rest);
@@ -2628,7 +2640,8 @@ function accountsHtml() {
     <span class="accInfo"><b>${x.name}</b><small>${x.playerId}${me && me.playerId === x.playerId ? ' · ' + L('চলছে', 'Active') : ''}</small></span>
     ${me && me.playerId === x.playerId ? '<span class="accTick">✓</span>' : ''}
     <button class="accRemove" onclick="removeAccount('${x.playerId}',event)">✕</button></div>`).join('');
-  return `<div class="card accCard" id="accountsCard"><h3>👥 ${L('অ্যাকাউন্ট বদলাও', 'Switch Account')}</h3>${rows}
+  return `<div class="card accCard" id="accountsCard"><h3>👥 ${L('অ্যাকাউন্ট বদলাও', 'Switch Account')}</h3>
+    <label class="saveLoginRow"><input type="checkbox" ${saveLoginOn() ? 'checked' : ''} onchange="setSaveLogin(this.checked)"> ${L('লগইন তথ্য সেভ রাখো (পরে কোড-পাসওয়ার্ড লাগবে না)', 'Save login information (no code/password later)')}</label>${rows}
     ${a.length >= 2 ? `<p class="muted" style="margin:6px 0">${L('সর্বোচ্চ ২টা আইডি লগইন রাখা যাবে। নতুন আইডি যোগ করতে আগে একটা রিমুভ করো।', 'Maximum 2 accounts can stay logged in. Remove one to add another.')}</p>` : `<button class="accAdd" onclick="addAccount()">➕ ${L('আরেকটা অ্যাকাউন্ট যোগ করো', 'Add another account')}</button>`}
     <button class="accLogout" onclick="logoutCurrent()">🚪 ${L('এই অ্যাকাউন্ট লগ আউট', 'Log out this account')}</button></div>`;
 }
@@ -2637,6 +2650,11 @@ render = async function () {
   await _renderAcc();
   try {
     rememberAccount();
+    if (page === 'login' && !document.getElementById('saveLoginBox')) {
+      const app = document.getElementById('app');
+      const btn = app && app.querySelector('button');
+      if (btn) btn.insertAdjacentHTML('beforebegin', `<label class="saveLoginRow" id="saveLoginBox"><input type="checkbox" ${saveLoginOn() ? 'checked' : ''} onchange="localStorage.setItem('saveLogin', this.checked ? '1' : '0')"> ${L('লগইন তথ্য সেভ রাখো', 'Save login information')}</label>`);
+    }
     if (IS_APP && page === 'profile' && me && !document.getElementById('accountsCard')) {
       const app = document.getElementById('app');
       if (app) app.insertAdjacentHTML('beforeend', accountsHtml());

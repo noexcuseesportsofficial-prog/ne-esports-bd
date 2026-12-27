@@ -626,3 +626,6 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
 .accLogout{color:#fda4af}
 
 .accRemove{background:rgba(244,63,94,.18);border:1px solid rgba(244,63,94,.5);color:#fda4af;width:32px;height:32px;border-radius:50%;cursor:pointer;flex:none}
+
+.saveLoginRow{display:flex;gap:10px;align-items:center;padding:10px 4px;font-weight:600;cursor:pointer}
+.saveLoginRow input{width:20px;height:20px;accent-color:#06D6E9}
