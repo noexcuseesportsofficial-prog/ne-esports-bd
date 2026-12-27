@@ -191,6 +191,7 @@ async function initDb() {
     'ALTER TABLE users ADD COLUMN IF NOT EXISTS winning_balance REAL DEFAULT 0',
     'ALTER TABLE users ADD COLUMN IF NOT EXISTS referral_code TEXT',
     'ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by INTEGER',
+    'ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar TEXT DEFAULT \'\'',
     'ALTER TABLE entries ADD COLUMN IF NOT EXISTS created_at TEXT',
     "ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS map TEXT DEFAULT 'Bermuda'",
     'ALTER TABLE entries ADD COLUMN IF NOT EXISTS team_size INTEGER DEFAULT 1',
@@ -306,7 +307,7 @@ function publicUser(u) {
   return { id: u.id, playerId: u.player_id, name: u.name, username: u.username, email: u.email, phone: u.phone,
     ffUid: u.ff_uid, role: u.role, verified: !!u.verified, balance: u.balance, verifiedWinnings: u.verified_winnings,
     xp: u.xp, level: levelOf(u.xp), matches: u.matches, kills: u.kills, wins: u.wins, createdAt: u.created_at,
-    winningBalance: u.winning_balance || 0, referralCode: u.referral_code || '' };
+    winningBalance: u.winning_balance || 0, referralCode: u.referral_code || '', avatar: u.avatar || '' };
 }
 async function auth(req, res, next) {
   const token = (req.headers.authorization || '').replace('Bearer ', '');
@@ -709,7 +710,7 @@ app.get('/api/state', wrap(async (req, res) => {
   }
   const czPre = await getCustomize();
   for (let i = tournaments.length - 1; i >= 0; i--) if (czPre.disabledModes.includes(canonicalMode(tournaments[i].mode))) tournaments.splice(i, 1);
-  const leaderboard = await q("SELECT username,name,verified_winnings,wins,matches FROM users WHERE verified=1 ORDER BY verified_winnings DESC, wins DESC LIMIT 20");
+  const leaderboard = await q("SELECT username,name,verified_winnings,wins,matches,avatar FROM users WHERE verified=1 ORDER BY verified_winnings DESC, wins DESC LIMIT 20");
   const modeCounts = {};
   for (const m of MODES) modeCounts[m] = 0;
   for (const r of await q("SELECT mode, COUNT(*) AS c FROM tournaments WHERE status='open' GROUP BY mode")) { const cm = canonicalMode(r.mode); modeCounts[cm] = (modeCounts[cm] || 0) + Number(r.c); }
@@ -725,7 +726,7 @@ app.get('/api/state', wrap(async (req, res) => {
   const weeklyMatches = await q('SELECT user_id, COUNT(*) AS c FROM entries WHERE created_at>=? GROUP BY user_id', [weekStart]);
   const wm = {}; for (const r of weeklyMatches) wm[r.user_id] = Number(r.c);
   const leaderboardWeekly = weeklyRows.map(r => ({ username: r.username, name: r.name, wins: r.wins, earnings: Number(r.earnings), matches: wm[r.id] || 0 }));
-  const leaderboardLifetime = leaderboard.map(u => ({ username: u.username, name: u.name, wins: u.wins, earnings: u.verified_winnings, matches: u.matches }));
+  const leaderboardLifetime = leaderboard.map(u => ({ username: u.username, name: u.name, wins: u.wins, earnings: u.verified_winnings, matches: u.matches, avatar: u.avatar || '' }));
   const referLeaderboard = await q(`SELECT u.username, u.name, COUNT(r.id) AS referrals,
     COALESCE((SELECT SUM(amount) FROM transactions WHERE user_id=u.id AND type='referral' AND status='completed'),0) AS earned
     FROM users u LEFT JOIN users r ON r.referred_by=u.id WHERE u.verified=1 GROUP BY u.id, u.username, u.name ORDER BY referrals DESC, earned DESC LIMIT 20`);
@@ -856,6 +857,14 @@ app.get('/api/me', auth, wrap(async (req, res) => {
 app.post('/api/profile', auth, wrap(async (req, res) => {
   const { name, phone, ffUid } = req.body || {};
   await q('UPDATE users SET name=?, phone=?, ff_uid=? WHERE id=?', [name || req.user.name, phone || req.user.phone, ffUid ?? req.user.ff_uid, req.user.id]);
+  res.json({ ok: true });
+}));
+app.post('/api/profile/avatar', auth, wrap(async (req, res) => {
+  const avatar = String((req.body || {}).avatar || '');
+  if (avatar && (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(avatar) || avatar.length > 400000))
+    return res.status(400).json({ error: 'Invalid image / সঠিক ছবি দিন (1:1 gaming logo)' });
+  await q('UPDATE users SET avatar=? WHERE id=?', [avatar, req.user.id]);
+  stateCache = null;
   res.json({ ok: true });
 }));
 app.get('/api/notifications', auth, wrap(async (req, res) => {

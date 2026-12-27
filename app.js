@@ -2036,3 +2036,51 @@ function bottomNavHtml() {
   };
   document.body.appendChild(b);
 })();
+
+/* ===== Profile gaming logo (1:1) 2026-12-27 ===== */
+async function uploadAvatar(input) {
+  const file = input.files && input.files[0]; if (!file) return;
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+    const size = 384, cv = document.createElement('canvas'); cv.width = size; cv.height = size;
+    const side = Math.min(img.width, img.height);
+    cv.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+    const data = cv.toDataURL('image/jpeg', 0.88);
+    await api('/api/profile/avatar', { method: 'POST', body: { avatar: data } });
+    toastOk('✅ ' + L('প্রোফাইল ছবি বসানো হয়েছে', 'Profile picture set'));
+    await load();
+  } catch (e) { toastErr(e.message || L('ছবি বসানো যায়নি', 'Could not set picture')); }
+}
+async function removeAvatar() {
+  try { await api('/api/profile/avatar', { method: 'POST', body: { avatar: '' } }); toastOk(L('ছবি সরানো হয়েছে', 'Picture removed')); await load(); }
+  catch (e) { toastErr(e.message); }
+}
+const _renderAvatar = render;
+render = async function () {
+  await _renderAvatar();
+  try {
+    if (!IS_APP || !me) return;
+    if (page === 'profile') {
+      const av = document.querySelector('.profileHead .avatar');
+      if (av && !document.getElementById('avatarBtn')) {
+        if (me.user.avatar) av.innerHTML = `<img src="${me.user.avatar}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`;
+        av.style.position = 'relative'; av.style.overflow = 'visible'; av.style.cursor = 'pointer';
+        av.title = L('ছবি বদলান', 'Change picture');
+        av.onclick = () => document.getElementById('avatarInput').click();
+        av.insertAdjacentHTML('beforeend', `<span id="avatarBtn">📷</span>`);
+        av.insertAdjacentHTML('afterend', `<input type="file" id="avatarInput" accept="image/*" style="display:none" onchange="uploadAvatar(this)">`);
+        const head = document.querySelector('.profileHead');
+        if (head && !document.getElementById('avatarHint'))
+          head.insertAdjacentHTML('afterend', `<div class="avatarHint" id="avatarHint">🖼 ${L('প্রোফাইলের ছবিতে চাপ দিয়ে আপনার 1:1 গেমিং লোগো বসান', 'Tap your profile picture to set your 1:1 gaming logo')}${me.user.avatar ? ` · <a href="#" onclick="removeAvatar();return false">${L('ছবি সরান', 'Remove')}</a>` : ''}</div>`);
+      }
+    }
+    if (page === 'ranking') {
+      const list = rankTab === 'lifetime' ? (state.leaderboardLifetime || []) : [];
+      document.querySelectorAll('.rankRow .rankName').forEach((el, i) => {
+        const x = list[i];
+        if (x && x.avatar && !el.querySelector('img'))
+          el.insertAdjacentHTML('afterbegin', `<img class="rankAvatar" src="${x.avatar}" alt=""> `);
+      });
+    }
+  } catch (e) {}
+};
