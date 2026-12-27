@@ -2325,20 +2325,24 @@ function tierFrameSvg(cls) {
   }
   let crown = '';
   if (f.crown) {
-    const w = 24 + f.crown * 8, h = 15 + f.crown * 6, cy = 40 - f.crown * 3;
+    const w = 24 + f.crown * 8, h = 15 + f.crown * 6, cy = 34 - f.crown * 3;
     crown = `<path d="M${100 - w} ${cy + h} L${100 - w - 6} ${cy - 8} L${100 - w * .45} ${cy + 8} L100 ${cy - h} L${100 + w * .45} ${cy + 8} L${100 + w + 6} ${cy - 8} L${100 + w} ${cy + h} Z" fill="url(#${gid})" stroke="${f.c1}" stroke-width="2.5"/>`;
   }
   const gem = f.gem ? `<path d="M100 158 L112 172 L100 190 L88 172 Z" fill="${f.c2}" stroke="${f.c3}" stroke-width="2"/>` : '';
   const spikes = cls === 'grandmaster' || cls === 'master'
     ? `<path d="M38 62 L22 30 L52 48 Z M162 62 L178 30 L148 48 Z" fill="${f.c3}" opacity=".9"/>` : '';
+  const sparkles = [[24,52],[176,52],[14,108],[186,108],[42,168],[158,168]].map(([x,y],i) =>
+    `<path d="M${x} ${y-9} L${x+2.6} ${y-2.6} L${x+9} ${y} L${x+2.6} ${y+2.6} L${x} ${y+9} L${x-2.6} ${y+2.6} L${x-9} ${y} L${x-2.6} ${y-2.6} Z" fill="${f.c3}">
+       <animate attributeName="opacity" values="0.15;1;0.15" dur="${1.4 + i * 0.23}s" repeatCount="indefinite"/></path>`).join('');
   return `<svg class="tierFrameSvg" viewBox="0 0 200 200" aria-hidden="true">
     <defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="${f.c3}"/><stop offset=".5" stop-color="${f.c2}"/><stop offset="1" stop-color="${f.c1}"/>
-    </linearGradient></defs>
-    ${spikes}${feathers}${crown}
+    </linearGradient>
+    <mask id="${gid}-out"><rect width="200" height="200" fill="white"/><circle cx="100" cy="106" r="55" fill="black"/></mask></defs>
+    <g mask="url(#${gid}-out)">${spikes}${feathers}${crown}</g>
     <circle cx="100" cy="106" r="54" fill="none" stroke="url(#${gid})" stroke-width="${5 + f.wings}"/>
     <circle cx="100" cy="106" r="61" fill="none" stroke="${f.c2}" stroke-width="1.6" opacity=".65"/>
-    ${gem}</svg>`;
+    ${gem}${sparkles}</svg>`;
 }
 function addTierFrame(avatarEl, cls) {
   if (!avatarEl || avatarEl.querySelector('.tierFrameSvg')) return;
