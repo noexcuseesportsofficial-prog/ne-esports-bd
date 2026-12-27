@@ -553,11 +553,11 @@ async function adminPage() {
 
   const support = `
   <div class="card"><h3>${L('সাপোর্ট অপশন (অপশনাল)', 'Support Option (optional)')}</h3>
-    <p class="muted">${L('Telegram/WhatsApp/Facebook সাপোর্ট লিংক বসালে প্লেয়াররা প্রোফাইলে সাপোর্ট বাটন দেখবে। লিংক না দিলে বা রিমুভ করলে বাটন দেখাবে না, পরে যেকোনো সময় যোগ করা যাবে।', 'Set a Telegram/WhatsApp/Facebook support link and players will see a Support button in their profile. No link or removed = button hidden; add it anytime later.')}</p>
+    <p class="muted">${L('এখানে টেলিগ্রাম গ্রুপের লিংক সেভ করলে নিচের সাপোর্টে চাপ দিলেই প্লেয়াররা সরাসরি টেলিগ্রাম গ্রুপে চলে যাবে। লিংক না দিলে সাপোর্ট পেজ খুলবে।', 'Save your Telegram group link here and tapping Support at the bottom takes players straight to the Telegram group. With no link, the Support page opens.')}</p>
     <label>${L('বাটনের লেখা', 'Button label')}</label>
     <input id="sup_label" placeholder="${L('বাটনের লেখা (যেমন: Telegram Support)', 'Button label (e.g. Telegram Support)')}" value="${esc((a.support && a.support.label) || '')}">
     <label>${L('সাপোর্ট লিংক', 'Support link')}</label>
-    <input id="sup_url" placeholder="https://t.me/yourusername" value="${esc((a.support && a.support.url) || '')}">
+    <input id="sup_url" placeholder="https://t.me/+yourgroupinvite" value="${esc((a.support && a.support.url) || '')}">
     <div class="adminBtnRow">
       <button class="btn small" onclick="saveSupport()">${L('সেভ', 'Save')}</button>
       <button class="btn small danger" onclick="saveSupport(true)">${L('রিমুভ', 'Remove')}</button>
@@ -2044,6 +2044,11 @@ render = async function () {
 };
 
 /* ===== Liquid Glass update 2026-12-27 (iPhone-style) ===== */
+function openSupport() {
+  const url = state && state.support && state.support.url;
+  if (url) { window.location.href = url; return; }
+  showPage('support');
+}
 function bottomNavHtml() {
   const items = me
     ? [['modes', '🎮', L('মোড', 'Modes')],
@@ -2054,7 +2059,7 @@ function bottomNavHtml() {
     : [['modes', '🎮', L('মোড', 'Modes')], ['login', '👤', t('login')], ['register', '📝', t('register')]];
   return items.map(([p, icon, label]) => {
     const badge = (p === 'notifications' && unreadCount()) ? `<span class="glassBadge">${unreadCount() > 99 ? '99+' : unreadCount()}</span>` : '';
-    return `<button class="${page === p ? 'on' : ''}" onclick="showPage('${p}')"><span class="bIcon">${icon}${badge}</span><span class="bLabel">${label}</span></button>`;
+    return `<button class="${page === p ? 'on' : ''}" onclick="${p === 'support' ? 'openSupport()' : `showPage('${p}')`}"><span class="bIcon">${icon}${badge}</span><span class="bLabel">${label}</span></button>`;
   }).join('');
 }
 /* Floating liquid-glass refresh button */
