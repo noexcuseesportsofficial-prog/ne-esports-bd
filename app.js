@@ -2587,7 +2587,10 @@ render = async function () {
 function savedAccounts() { try { return JSON.parse(localStorage.getItem('accounts') || '[]').filter(x => x && x.playerId && x.name && x.token); } catch { return []; } }
 function storeAccounts(a) { localStorage.setItem('accounts', JSON.stringify(a)); }
 function saveLoginOn() { return localStorage.getItem('saveLogin') !== '0'; }
-function setSaveLogin(on) { localStorage.setItem('saveLogin', on ? '1' : '0'); if (!on && me) storeAccounts(savedAccounts().filter(x => x.playerId !== (me.user?me.user.playerId:me.playerId))); render(); }
+function setSaveLogin(on) {
+  if (!on) { confirmReject(() => { localStorage.setItem('saveLogin', '0'); if (me) storeAccounts(savedAccounts().filter(x => x.playerId !== (me.user?me.user.playerId:me.playerId))); render(); }); return; }
+  localStorage.setItem('saveLogin', '1'); rememberAccount(); render();
+}
 function rememberAccount() {
   if (!me || !token || !saveLoginOn()) return;
   const a = savedAccounts().filter(x => x.playerId !== (me.user?me.user.playerId:me.playerId));
@@ -2605,7 +2608,24 @@ function addAccount() {
   if (savedAccounts().length >= 2) { toast(L('সর্বোচ্চ ২টা আইডি রাখা যাবে। আগে একটা রিমুভ করো।', 'Maximum 2 accounts. Remove one first.'), true); return; }
   page = 'login'; render();
 }
+function confirmReject(onAgree) {
+  const old = document.getElementById('rejectPop'); if (old) old.remove();
+  const d = document.createElement('div');
+  d.id = 'rejectPop'; d.className = 'rejectPop';
+  d.innerHTML = `<div class="rejectCard">
+    <div class="glassRoundBtn accRemove" style="margin:0 auto 10px">✕</div>
+    <p>${L('তুমি কি নিশ্চিত, সেভ না করে রিজেক্ট করতে চাও?', 'Are you sure you want to reject without saving?')}</p>
+    <button class="rejectAgree">${L('আমি সম্মতি দিচ্ছি', 'I agree')}</button>
+    <button class="rejectCancel">${L('বাতিল', 'Cancel')}</button></div>`;
+  document.body.appendChild(d);
+  d.querySelector('.rejectCancel').onclick = () => { d.remove(); render(); };
+  d.querySelector('.rejectAgree').onclick = () => { d.remove(); onAgree(); };
+}
 async function removeAccount(playerId, ev) {
+  if (ev) ev.stopPropagation();
+  confirmReject(() => doRemoveAccount(playerId));
+}
+async function doRemoveAccount(playerId, ev) {
   if (ev) ev.stopPropagation();
   const acc = savedAccounts().find(x => x.playerId === playerId);
   if (acc && (!me || (me.user?me.user.playerId:me.playerId) !== playerId)) {
@@ -2641,7 +2661,7 @@ function accountsHtml() {
     ${me && (me.user?me.user.playerId:me.playerId) === x.playerId ? '<span class="glassRoundBtn accTickBtn" title="Active">✓</span>' : ''}
     <button class="glassRoundBtn accRemove" title="Remove" onclick="removeAccount('${x.playerId}',event)">✕</button></div>`).join('');
   return `<div class="card accCard" id="accountsCard"><h3>👥 ${L('অ্যাকাউন্ট বদলাও', 'Switch Account')}</h3>
-    <label class="saveLoginRow"><input type="checkbox" ${saveLoginOn() ? 'checked' : ''} onchange="setSaveLogin(this.checked)"> ${L('লগইন তথ্য সেভ রাখো (পরে কোড-পাসওয়ার্ড লাগবে না)', 'Save login information (no code/password later)')}</label>${rows}
+    ${saveLoginOn() && a.length ? '' : `<label class="saveLoginRow"><input type="checkbox" ${saveLoginOn() ? 'checked' : ''} onchange="setSaveLogin(this.checked)"> ${L('লগইন তথ্য সেভ রাখো (পরে কোড-পাসওয়ার্ড লাগবে না)', 'Save login information (no code/password later)')}</label>`}${rows}
     ${a.length >= 2 ? `<p class="muted" style="margin:6px 0">${L('সর্বোচ্চ ২টা আইডি লগইন রাখা যাবে। নতুন আইডি যোগ করতে আগে একটা রিমুভ করো।', 'Maximum 2 accounts can stay logged in. Remove one to add another.')}</p>` : `<button class="accAdd" onclick="addAccount()">➕ ${L('আরেকটা অ্যাকাউন্ট যোগ করো', 'Add another account')}</button>`}
     <button class="accLogout" onclick="logoutCurrent()">🚪 ${L('এই অ্যাকাউন্ট লগ আউট', 'Log out this account')}</button></div>`;
 }
