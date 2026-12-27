@@ -2399,3 +2399,63 @@ render = async function () {
     }
   } catch (e) {}
 };
+
+/* ===== Pen Edit: name, Free Fire ID name + UID (public), profile picture ===== */
+function openEditProfile() {
+  const u = me.user;
+  const old = document.getElementById('editSheet'); if (old) old.remove();
+  document.body.insertAdjacentHTML('beforeend', `<div class="editOverlay" id="editSheet">
+    <div class="editCard">
+      <h3>✏️ ${L('প্রোফাইল এডিট', 'Edit Profile')}</h3>
+      <label>${L('আপনার নাম', 'Your Name')}</label>
+      <input id="ep_name" value="${esc(u.name || '')}">
+      <label>${L('Free Fire আইডির নাম', 'Free Fire ID Name')}</label>
+      <input id="ep_ffname" value="${esc(u.ffName || '')}" placeholder="${L('গেমের ভেতরের নাম', 'In-game name')}">
+      <label>Free Fire UID</label>
+      <input id="ep_ffuid" value="${esc(u.ffUid || '')}" inputmode="numeric" placeholder="569783007">
+      <div class="muted">${L('Free Fire নাম ও UID সবাই দেখতে পারবে।', 'Free Fire name and UID will be visible to everyone.')}</div>
+      <label>${L('প্রোফাইল ছবি (1:1 গেমিং লোগো)', 'Profile Picture (1:1 gaming logo)')}</label>
+      <label class="btn ghost" style="display:block;text-align:center;cursor:pointer">🖼 ${L('ছবি বেছে নিন', 'Choose Picture')}
+        <input type="file" accept="image/*" style="display:none" onchange="uploadAvatar(this)"></label>
+      <button class="btn bigJoin" onclick="saveEditProfile()">✅ ${L('সেভ করুন', 'Save')}</button>
+      <button class="btn ghost" onclick="document.getElementById('editSheet').remove()">${L('বন্ধ করুন', 'Close')}</button>
+    </div></div>`);
+}
+async function saveEditProfile() {
+  try {
+    await api('/api/profile', { method: 'POST', body: {
+      name: document.getElementById('ep_name').value.trim(),
+      ffName: document.getElementById('ep_ffname').value.trim(),
+      ffUid: document.getElementById('ep_ffuid').value.trim()
+    }});
+    const sh = document.getElementById('editSheet'); if (sh) sh.remove();
+    toast('✅ ' + L('সেভ হয়েছে', 'Saved'));
+    await load(); render();
+  } catch (e) { toast(e.message); }
+}
+const _renderEdit = render;
+render = async function () {
+  await _renderEdit();
+  try {
+    if (!IS_APP) return;
+    if (page === 'profile' && me) {
+      const head = document.querySelector('.profileHead');
+      if (head && !head.querySelector('.penEditBtn')) {
+        head.insertAdjacentHTML('beforeend',
+          `<button class="penEditBtn" onclick="openEditProfile()">✏️ ${L('এডিট', 'Edit')}</button>`);
+      }
+      const u = me.user;
+      if (head && (u.ffName || u.ffUid) && !head.querySelector('.ffPublicLine')) {
+        head.insertAdjacentHTML('beforeend',
+          `<div class="ffPublicLine">🎮 ${esc(u.ffName || '')}${u.ffName && u.ffUid ? ' · ' : ''}${u.ffUid ? 'FF UID: ' + esc(u.ffUid) : ''}</div>`);
+      }
+    }
+    if (page === 'playerProfile' && searchedPlayer && (searchedPlayer.ffName || searchedPlayer.ffUid)) {
+      const pp = document.querySelector('.ppHead');
+      if (pp && !pp.querySelector('.ffPublicLine')) {
+        pp.insertAdjacentHTML('beforeend',
+          `<div class="ffPublicLine">🎮 ${esc(searchedPlayer.ffName || '')}${searchedPlayer.ffName && searchedPlayer.ffUid ? ' · ' : ''}${searchedPlayer.ffUid ? 'FF UID: ' + esc(searchedPlayer.ffUid) : ''}</div>`);
+      }
+    }
+  } catch (e) {}
+};

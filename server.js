@@ -192,6 +192,7 @@ async function initDb() {
     'ALTER TABLE users ADD COLUMN IF NOT EXISTS referral_code TEXT',
     'ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by INTEGER',
     'ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar TEXT DEFAULT \'\'',
+    'ALTER TABLE users ADD COLUMN IF NOT EXISTS ff_name TEXT DEFAULT \'\'',
     'ALTER TABLE entries ADD COLUMN IF NOT EXISTS created_at TEXT',
     "ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS map TEXT DEFAULT 'Bermuda'",
     'ALTER TABLE entries ADD COLUMN IF NOT EXISTS team_size INTEGER DEFAULT 1',
@@ -307,7 +308,7 @@ const levelOf = xp => { let l = 'Rookie'; for (const [need, name] of LEVELS) if 
 function publicUser(u) {
   if (!u) return null;
   return { id: u.id, playerId: u.player_id, name: u.name, username: u.username, email: u.email, phone: u.phone,
-    ffUid: u.ff_uid, role: u.role, verified: !!u.verified, balance: u.balance, verifiedWinnings: u.verified_winnings,
+    ffUid: u.ff_uid, ffName: u.ff_name || '', role: u.role, verified: !!u.verified, balance: u.balance, verifiedWinnings: u.verified_winnings,
     xp: u.xp, level: levelOf(u.xp), matches: u.matches, kills: u.kills, wins: u.wins, createdAt: u.created_at,
     winningBalance: u.winning_balance || 0, referralCode: u.referral_code || '', avatar: u.avatar || '' };
 }
@@ -857,8 +858,8 @@ app.get('/api/me', auth, wrap(async (req, res) => {
     unreadNotifications: Number((await one('SELECT COUNT(*) AS c FROM notifications WHERE user_id=? AND is_read=0', [u.id])).c) });
 }));
 app.post('/api/profile', auth, wrap(async (req, res) => {
-  const { name, phone, ffUid } = req.body || {};
-  await q('UPDATE users SET name=?, phone=?, ff_uid=? WHERE id=?', [name || req.user.name, phone || req.user.phone, ffUid ?? req.user.ff_uid, req.user.id]);
+  const { name, phone, ffUid, ffName } = req.body || {};
+  await q('UPDATE users SET name=?, phone=?, ff_uid=?, ff_name=? WHERE id=?', [name || req.user.name, phone || req.user.phone, ffUid ?? req.user.ff_uid, ffName ?? (req.user.ff_name || ''), req.user.id]);
   res.json({ ok: true });
 }));
 app.post('/api/profile/avatar', auth, wrap(async (req, res) => {
@@ -881,7 +882,7 @@ app.get('/api/player/:key', auth, wrap(async (req, res) => {
   const recent = await q(`SELECT t.name, t.mode, e.position, e.kills, e.paid FROM entries e
     JOIN tournaments t ON t.id=e.tournament_id WHERE e.user_id=? AND e.position IS NOT NULL ORDER BY e.id DESC LIMIT 10`, [u.id]);
   res.json({ player: {
-    playerId: u.player_id, name: u.name, username: u.username, avatar: u.avatar || '',
+    playerId: u.player_id, name: u.name, username: u.username, avatar: u.avatar || '', ffUid: u.ff_uid || '', ffName: u.ff_name || '',
     level: levelOf(u.xp), xp: u.xp, matches: u.matches, kills: u.kills, wins: u.wins,
     verifiedWinnings: u.verified_winnings, totalEntry: Number(entryAgg.s), joinedMatches: Number(entryAgg.c),
     totalPrize: Number(prizeAgg.s), globalRank: u.verified_winnings > 0 ? Number(rankRow.c) + 1 : null,

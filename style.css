@@ -556,3 +556,19 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
   background-size:100% 320%!important;animation:ownerLight 5s ease-in-out infinite}
 .tier-owner .tierFrameSvg{animation:framePulse 2s ease-in-out infinite,ownerHue 5s linear infinite}
 @keyframes ownerHue{0%{filter:drop-shadow(0 0 24px rgba(34,211,238,.9)) hue-rotate(0deg)}33%{filter:drop-shadow(0 0 24px rgba(168,85,247,.95)) hue-rotate(70deg)}66%{filter:drop-shadow(0 0 24px rgba(236,72,153,.95)) hue-rotate(140deg)}100%{filter:drop-shadow(0 0 24px rgba(250,204,21,.95)) hue-rotate(0deg)}}
+
+/* Pen edit instead of camera badge */
+.camBadge{display:none!important}
+.penEditBtn{margin-top:12px;padding:9px 26px;border-radius:99px;border:1px solid rgba(255,255,255,.55);
+  background:linear-gradient(135deg,rgba(255,255,255,.28),rgba(255,255,255,.08));backdrop-filter:blur(14px);
+  color:#fff;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.penEditBtn:active{transform:scale(.96)}
+.ffPublicLine{margin-top:10px;font-weight:800;color:#9be7f5}
+.editOverlay{position:fixed;inset:0;z-index:999;background:rgba(2,4,14,.72);backdrop-filter:blur(8px);
+  display:flex;align-items:flex-end;justify-content:center}
+.editCard{width:min(520px,100%);max-height:92vh;overflow:auto;border-radius:28px 28px 0 0;padding:24px;
+  background:linear-gradient(170deg,rgba(30,34,72,.96),rgba(10,12,34,.98));border:1px solid rgba(255,255,255,.35)}
+.editCard h3{margin:0 0 14px;font-size:22px}
+.editCard label{display:block;margin:14px 0 6px;font-weight:800}
+.editCard input{width:100%}
+.editCard .btn{width:100%;margin-top:14px}
