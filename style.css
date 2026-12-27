@@ -443,3 +443,8 @@ header{background:rgba(14,15,38,.32);backdrop-filter:blur(28px) saturate(200%);-
 .ppStat b{display:block;font-size:21px}
 .ppStat small{color:#a7abcf}
 .ppIcon{font-size:26px}
+
+/* Clean header 2026-12-27: bottom glass nav already has Modes/Rank/Wallet/Profile */
+#mainNav{display:none!important}
+.editBtn{display:none!important}
+.avatarHint{display:none!important}
