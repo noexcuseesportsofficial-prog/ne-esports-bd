@@ -534,3 +534,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
 @keyframes framePulse{0%,100%{transform:translate(-50%,-53%) scale(1)}50%{transform:translate(-50%,-53%) scale(1.035)}}
 .profileHead{padding:26px 10px 6px}
 .ppHead{padding-top:44px}
+
+/* Full profile logo visible inside the ring (no cropped text) */
+.profileHead .avatar,.ppAvatar{background:radial-gradient(circle,rgba(255,255,255,.14),rgba(255,255,255,.02) 70%)!important}
+.profileHead .avatar>img,.ppAvatar>img{width:80%!important;height:80%!important;margin:10%!important;object-fit:contain!important;border-radius:20%!important}
