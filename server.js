@@ -887,6 +887,41 @@ app.get('/api/player/:key', auth, wrap(async (req, res) => {
     recentResults: recent.map(r => ({ name: r.name, mode: r.mode, position: r.position, kills: r.kills, paid: r.paid }))
   } });
 }));
+/* Account security: logged-in change password/Gmail/number.
+   Code goes DIRECTLY to the account's current Gmail — user types no ID/email. */
+const maskEmail = e => { const [l, d] = String(e || '').split('@'); return l ? l.slice(0, 2) + '***@' + (d || '') : ''; };
+app.post('/api/security/send-code', auth, wrap(async (req, res) => {
+  await sendOtp(req.user, 'security');
+  res.json({ ok: true, maskedEmail: maskEmail(req.user.email), message: 'Code sent to your Gmail / আপনার Gmail-এ কোড পাঠানো হয়েছে (Spam দেখুন)' });
+}));
+app.post('/api/security/change', auth, wrap(async (req, res) => {
+  const { code, kind, value, confirm } = req.body || {};
+  const v = String(value || '').trim();
+  if (kind === 'password' && (v !== String(confirm || '') || v.length < 6))
+    throw new Error('Password mismatch or too short (min 6) / পাসওয়ার্ড মেলেনি বা ছোট (কমপক্ষে ৬ অক্ষর)');
+  if (kind === 'email') {
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) throw new Error('Invalid Gmail / সঠিক Gmail দিন');
+    const taken = await one('SELECT id FROM users WHERE email_key=? AND id<>?', [emailKey(v), req.user.id]);
+    if (taken) throw new Error('This Gmail already has an account / এই Gmail-এ আগেই অ্যাকাউন্ট আছে');
+  }
+  if (kind === 'phone' && v.replace(/\D/g, '').length < 11)
+    throw new Error('Invalid number / সঠিক মোবাইল নম্বর দিন');
+  if (!['password', 'email', 'phone'].includes(kind)) throw new Error('Invalid request');
+  const err = await verifyOtp(req.user.id, 'security', code);
+  if (err) throw new Error(err);
+  let token = null;
+  if (kind === 'password') {
+    await q('UPDATE users SET pass_hash=? WHERE id=?', [hashPass(v), req.user.id]);
+    await q('DELETE FROM sessions WHERE user_id=?', [req.user.id]);
+    token = await newSession(req.user.id);
+  } else if (kind === 'email') {
+    await q('UPDATE users SET email=?, email_key=? WHERE id=?', [v, emailKey(v), req.user.id]);
+  } else {
+    await q('UPDATE users SET phone=? WHERE id=?', [v, req.user.id]);
+  }
+  await audit(req.user.id, 'security_change', kind);
+  res.json({ ok: true, token });
+}));
 app.get('/api/notifications', auth, wrap(async (req, res) => {
   const since = Number(req.query.since) || 0;
   const rows = await q('SELECT * FROM notifications WHERE user_id=? AND id>? ORDER BY id DESC LIMIT 50', [req.user.id, since]);

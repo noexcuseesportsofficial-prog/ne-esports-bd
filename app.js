@@ -2152,3 +2152,66 @@ render = async function () {
     }
   } catch (e) {}
 };
+
+/* ===== Account security: change password/Gmail/number with direct Gmail code ===== */
+let secKind = '', secSent = false, secMasked = '';
+function securityHtml() {
+  const btn = (k, label) => `<button class="chip ${secKind === k ? 'on' : ''}" onclick="startSecurity('${k}')">${label}</button>`;
+  let body = `<div class="chipRow">${btn('password', '🔑 ' + L('পাসওয়ার্ড বদলান', 'Change Password'))}${btn('email', '✉ ' + L('Gmail বদলান', 'Change Gmail'))}${btn('phone', '📱 ' + L('নম্বর বদলান', 'Change Number'))}</div>`;
+  if (secKind && secSent) {
+    const field = secKind === 'password'
+      ? `<label>${L('নতুন পাসওয়ার্ড', 'New Password')}</label><input id="sec_value" type="password">
+         <label>${L('আবার নতুন পাসওয়ার্ড', 'Confirm New Password')}</label><input id="sec_confirm" type="password">`
+      : secKind === 'email'
+      ? `<label>${L('নতুন Gmail', 'New Gmail')}</label><input id="sec_value" type="email" placeholder="example@gmail.com">`
+      : `<label>${L('নতুন মোবাইল নম্বর', 'New Mobile Number')}</label><input id="sec_value" type="tel" placeholder="01XXXXXXXXX">`;
+    body += `<p class="muted">📩 ${L('কোড সরাসরি আপনার Gmail-এ পাঠানো হয়েছে', 'Code sent directly to your Gmail')}${secMasked ? ' (' + esc(secMasked) + ')' : ''} — ${L('Spam ফোল্ডারও দেখুন। কোনো আইডি বা Gmail লেখা লাগবে না।', 'check Spam too. No ID or Gmail typing needed.')}</p>
+      <label>${L('Gmail-এর কোড', 'Code from Gmail')}</label><input id="sec_code" inputmode="numeric" placeholder="123456">
+      ${field}
+      <button class="btn bigBtn" onclick="confirmSecurity()">✓ ${L('কনফার্ম করুন', 'CONFIRM')}</button>
+      <p style="text-align:center"><a href="#" onclick="startSecurity('${secKind}');return false">${L('আবার কোড পাঠান', 'Resend code')}</a></p>`;
+  } else if (secKind) {
+    body += `<p class="muted">${L('কোড পাঠানো হচ্ছে...', 'Sending code...')}</p>`;
+  }
+  return `<div class="card" id="securityCard"><h3>🔐 ${L('অ্যাকাউন্ট সিকিউরিটি', 'Account Security')}</h3>
+    <p class="muted">${L('পাসওয়ার্ড, Gmail বা নম্বর বদলাতে চাপ দিন — কোড সরাসরি আপনার Gmail-এ যাবে।', 'Tap to change password, Gmail or number — the code goes directly to your Gmail.')}</p>${body}</div>`;
+}
+async function startSecurity(kind) {
+  secKind = kind; secSent = false; render();
+  try {
+    const r = await api('/api/security/send-code', { method: 'POST', body: {} });
+    secSent = true; secMasked = r.maskedEmail || '';
+    toastOk('📩 ' + L('কোড আপনার Gmail-এ পাঠানো হয়েছে', 'Code sent to your Gmail'));
+  } catch (e) { toastErr(e.message); secKind = ''; }
+  render();
+}
+async function confirmSecurity() {
+  try {
+    const r = await api('/api/security/change', { method: 'POST', body: {
+      code: $('#sec_code').value, kind: secKind,
+      value: $('#sec_value').value, confirm: ($('#sec_confirm') || {}).value || '' } });
+    if (r.token) { token = r.token; localStorage.setItem('token', token); }
+    const label = secKind === 'password' ? L('পাসওয়ার্ড বদলানো হয়েছে', 'Password changed')
+      : secKind === 'email' ? L('Gmail বদলানো হয়েছে', 'Gmail changed') : L('নম্বর বদলানো হয়েছে', 'Number changed');
+    secKind = ''; secSent = false;
+    toastOk('✅ ' + label);
+    await load();
+  } catch (e) { toastErr(e.message); }
+}
+const _renderSec = render;
+render = async function () {
+  await _renderSec();
+  try {
+    if (!me) return;
+    const app = document.getElementById('app'); if (!app) return;
+    if (IS_APP && page === 'profile' && !document.getElementById('securityCard'))
+      app.insertAdjacentHTML('beforeend', securityHtml());
+    else if (ADMIN_ROUTE && !document.getElementById('securityCard'))
+      app.insertAdjacentHTML('afterbegin', securityHtml());
+    else if (document.getElementById('securityCard') && (secKind || page === 'profile' || ADMIN_ROUTE)) {
+      /* keep form state across re-renders triggered by startSecurity */
+      const old = document.getElementById('securityCard');
+      if (old && !old.dataset.fresh) { old.outerHTML = securityHtml(); const n = document.getElementById('securityCard'); if (n) n.dataset.fresh = '1'; }
+    }
+  } catch (e) {}
+};
