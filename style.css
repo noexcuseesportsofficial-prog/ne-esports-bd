@@ -572,3 +572,6 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
 .editCard label{display:block;margin:14px 0 6px;font-weight:800}
 .editCard input{width:100%}
 .editCard .btn{width:100%;margin-top:14px}
+
+/* Camera button on ring removed — picture changes from Pen Edit */
+#avatarBtn{display:none!important}
