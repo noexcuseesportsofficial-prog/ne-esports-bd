@@ -690,3 +690,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
 .tierFrameSvg,.tier-owner .tierFrameSvg,.tier-grandmaster .tierFrameSvg,.tier-master .tierFrameSvg,
 .tier-heroic .tierFrameSvg,.tier-diamond .tierFrameSvg{filter:none!important}
 .profileHead .avatar::before,.profileHead .avatar::after,.ppAvatar::before,.ppAvatar::after{box-shadow:none!important;background:none!important}
+
+/* Remove black shadow ring around avatar completely */
+.profileHead .avatar::before,.profileHead .avatar::after,.ppAvatar::before,.ppAvatar::after,
+.avatar::before,.avatar::after{content:none!important;display:none!important;background:none!important;box-shadow:none!important;animation:none!important}
