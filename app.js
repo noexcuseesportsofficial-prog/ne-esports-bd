@@ -2696,3 +2696,26 @@ render = async function () {
     tabs.innerHTML=`<button class="${page==='login'?'on':''}" onclick="showPage('login')">${t('login')}</button><button class="${page==='register'?'on':''}" onclick="showPage('register')">${t('register')}</button>`;
     card.prepend(tabs);
   }}catch(e){}};})();
+
+/* ===== 4 section banner boxes: BR / CS / Lone Wolf / Special ===== */
+const MODE_SECTIONS=[
+ {key:'br',title:'BR Matches',sub:'BR Solo, Duo, Squad, Pro League, Survival',cls:'secBr',modes:['BR Solo','BR Duo','BR Squad','Pro League','Survival']},
+ {key:'cs',title:'CS Matches',sub:'CS 4v4, 2v2, 1v1, Headshot',cls:'secCs',modes:['CS 4 vs 4','CS 2 vs 2','CS 1 vs 1','Headshot CS 4 vs 4','Headshot CS 2 vs 2','Headshot CS 1 vs 1']},
+ {key:'lw',title:'Lone Wolf Matches',sub:'1 vs 1, 2 vs 2, Headshot',cls:'secLw',modes:['Lone Wolf 1 vs 1','Lone Wolf 2 vs 2','Lone Wolf Headshot 1 vs 1','Lone Wolf Headshot 2 vs 2']},
+ {key:'sp',title:'Special Modes',sub:'Free Match, Lose 2 Win',cls:'secSp',modes:['Free Match','Lose 2 Win']}
+];
+let openSection='';
+function toggleSection(k){openSection=openSection===k?'':k;render();}
+(function(){const _r=render;render=async function(){await _r();try{
+  if(page!=='modes'||!state)return;
+  const grid=document.querySelector('.modeGrid'); if(!grid||grid.dataset.sections)return; grid.dataset.sections='1';
+  grid.outerHTML=MODE_SECTIONS.map(sec=>{
+    const modes=sec.modes.filter(m=>state.modes.includes(m));
+    const total=modes.reduce((n,m)=>n+((state.modeCounts&&state.modeCounts[m])||0),0);
+    const cards=openSection===sec.key?`<div class="modeGrid secModes">${modes.map(m=>`<button class="modeCard" onclick="openMode('${m.replace(/'/g,"\\'")}')">${modeArt(m)}<div class="modeName">${esc(m.toUpperCase())}</div><div class="modeCount">${(state.modeCounts&&state.modeCounts[m])||0} ${L('টা ম্যাচ আছে','matches available')}</div></button>`).join('')}</div>`:'';
+    return `<button class="secBanner ${sec.cls}" onclick="toggleSection('${sec.key}')">
+      <img class="secLogo" src="/logo-banner.jpg" alt="NE ESPORTS BD">
+      <span class="secText"><b>${sec.title}</b><small>${sec.sub}</small>
+      <span class="secJoin">${total} ${L('টা ম্যাচ আছে','matches')} ${openSection===sec.key?'▲':'▼'}</span></span></button>${cards}`;
+  }).join('');
+}catch(e){}};})();

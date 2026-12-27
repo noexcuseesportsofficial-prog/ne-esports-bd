@@ -8,7 +8,7 @@ const zlib = require('zlib');
 
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
-const MODES = ['Solo BR','Duo BR','Pro League','Survival','CS 4 vs 4','Clash Squad','Lone Wolf','CS Headshot','Lose 2 Win','Free Match','BR Squad','CS Solo','CS Duo','CS Squad','Last Win'];
+const MODES = ['BR Solo','BR Duo','BR Squad','Pro League','Survival','CS 4 vs 4','CS 2 vs 2','CS 1 vs 1','Headshot CS 4 vs 4','Headshot CS 2 vs 2','Headshot CS 1 vs 1','Lone Wolf 1 vs 1','Lone Wolf 2 vs 2','Lone Wolf Headshot 1 vs 1','Lone Wolf Headshot 2 vs 2','Free Match','Lose 2 Win'];
 const MODE_ALIASES = { 'BR Solo':'Solo BR', 'BR Duo':'Duo BR', 'Lone Wolf Solo':'Lone Wolf' };
 
 const BR_MAPS=['Bermuda','Purgatory','Kalahari','Alpine','NeXTerra','Solara'];

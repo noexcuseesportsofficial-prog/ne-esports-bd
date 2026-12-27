@@ -711,3 +711,16 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
   display:flex;align-items:center;gap:12px;padding:14px 16px}
 .czToggle input{width:24px;height:24px;flex:none;accent-color:#2563eb}
 .card label,.card h3,.card p{filter:none!important}
+
+/* Section banner boxes */
+.secBanner{display:flex;align-items:center;gap:16px;width:100%;text-align:left;border:1px solid rgba(255,255,255,.35);
+  border-radius:26px;padding:20px;margin:0 0 16px;color:#fff;cursor:pointer;overflow:hidden}
+.secBr{background:linear-gradient(120deg,#7f1d1d,#dc2626)}
+.secCs{background:linear-gradient(120deg,#1e3a8a,#2563eb)}
+.secLw{background:linear-gradient(120deg,#581c87,#9333ea)}
+.secSp{background:linear-gradient(120deg,#92400e,#f59e0b)}
+.secLogo{width:92px;height:92px;object-fit:cover;border-radius:20px;flex:none;border:2px solid rgba(255,255,255,.6)}
+.secText{display:flex;flex-direction:column;gap:5px}
+.secText b{font-size:27px}.secText small{opacity:.92;font-size:15px}
+.secJoin{background:#fff;color:#111;font-weight:900;border-radius:99px;padding:6px 14px;width:max-content}
+.secModes{margin:-4px 0 18px}
