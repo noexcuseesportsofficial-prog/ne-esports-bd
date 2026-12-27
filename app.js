@@ -2582,3 +2582,50 @@ render = async function () {
     }
   }, true);
 })();
+
+/* ===== Multi-account switcher (Facebook-style) ===== */
+function savedAccounts() { try { return JSON.parse(localStorage.getItem('accounts') || '[]'); } catch { return []; } }
+function storeAccounts(a) { localStorage.setItem('accounts', JSON.stringify(a)); }
+function rememberAccount() {
+  if (!me || !token) return;
+  const a = savedAccounts().filter(x => x.playerId !== me.playerId);
+  a.unshift({ token, playerId: me.playerId, name: me.name, username: me.username, avatar: me.avatar || '' });
+  storeAccounts(a.slice(0, 5));
+}
+async function switchAccount(playerId) {
+  const acc = savedAccounts().find(x => x.playerId === playerId);
+  if (!acc || (me && me.playerId === playerId)) return;
+  token = acc.token; localStorage.setItem('token', token);
+  page = 'modes'; await load(false); render();
+  toast(L('অ্যাকাউন্ট বদলে গেছে: ', 'Switched to ') + (me ? me.name : acc.name));
+}
+function addAccount() { page = 'login'; render(); }
+async function logoutCurrent() {
+  const cur = me ? me.playerId : null;
+  try { await api('/api/logout', { method: 'POST' }); } catch {}
+  const rest = savedAccounts().filter(x => x.playerId !== cur);
+  storeAccounts(rest);
+  if (rest.length) { token = rest[0].token; localStorage.setItem('token', token); page = 'modes'; await load(false); render(); }
+  else { token = ''; localStorage.removeItem('token'); me = null; page = 'login'; render(); }
+}
+function accountsHtml() {
+  const a = savedAccounts();
+  const rows = a.map(x => `<div class="accRow ${me && me.playerId === x.playerId ? 'accOn' : ''}" onclick="switchAccount('${x.playerId}')">
+    ${x.avatar ? `<img class="accAv" src="${x.avatar}">` : `<span class="accAv accAvTxt">${(x.name || '?')[0]}</span>`}
+    <span class="accInfo"><b>${x.name}</b><small>${x.playerId}${me && me.playerId === x.playerId ? ' · ' + L('চলছে', 'Active') : ''}</small></span>
+    ${me && me.playerId === x.playerId ? '<span class="accTick">✓</span>' : ''}</div>`).join('');
+  return `<div class="card accCard" id="accountsCard"><h3>👥 ${L('অ্যাকাউন্ট বদলাও', 'Switch Account')}</h3>${rows}
+    <button class="accAdd" onclick="addAccount()">➕ ${L('আরেকটা অ্যাকাউন্ট যোগ করো', 'Add another account')}</button>
+    <button class="accLogout" onclick="logoutCurrent()">🚪 ${L('এই অ্যাকাউন্ট লগ আউট', 'Log out this account')}</button></div>`;
+}
+const _renderAcc = render;
+render = async function () {
+  await _renderAcc();
+  try {
+    rememberAccount();
+    if (IS_APP && page === 'profile' && me && !document.getElementById('accountsCard')) {
+      const app = document.getElementById('app');
+      if (app) app.insertAdjacentHTML('beforeend', accountsHtml());
+    }
+  } catch (e) {}
+};
