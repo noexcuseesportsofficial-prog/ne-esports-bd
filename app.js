@@ -2570,8 +2570,9 @@ render = async function () {
       n.querySelectorAll('button').forEach(b => { b.style.opacity = ''; const i = b.querySelector('.bIcon'); if (i) i.style.transform = ''; });
     }
     if (Math.abs(lastX - downX) > 12) suppressClick = true;
+    const wasOn = btn && btn.classList.contains('on');
     if (btn) { btn.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === btn)); placePill(); }
-    if (btn && !btn.classList.contains('on')) { if (navigator.vibrate) navigator.vibrate(10); btn.click(); }
+    if (btn && !wasOn) { if (navigator.vibrate) navigator.vibrate(10); btn.click(); }
   }, { passive: true }));
   document.addEventListener('click', e => {
     if (suppressClick && e.target.closest && e.target.closest('#bottomNav')) {
