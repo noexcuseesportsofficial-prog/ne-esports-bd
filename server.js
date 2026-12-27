@@ -132,7 +132,7 @@ function dhakaIso(y, mo, da, h, mi, sec, ap) {
   return isNaN(d) ? null : d.toISOString();
 }
 
-const LEVELS = [[0,'Rookie'],[100,'Fighter'],[300,'Elite'],[700,'Pro'],[1500,'Master'],[3000,'Legend'],[6000,'Mythic']];
+const LEVELS = [[0,'Bronze'],[200,'Silver'],[500,'Gold'],[1000,'Platinum'],[2000,'Diamond'],[3500,'Heroic'],[5500,'Master'],[8000,'Grandmaster']];
 
 /* ---------------- DB layer (Postgres in prod, SQLite locally) ---------------- */
 let pgPool = null, sqlite = null;

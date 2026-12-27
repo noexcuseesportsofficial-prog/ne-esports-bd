@@ -2240,3 +2240,65 @@ document.addEventListener('click', e => {
   if (e.target.closest('#bottomNav button, .joinBtn, .bigJoin, .modeCard'))
     try { navigator.vibrate && navigator.vibrate(12); } catch {}
 }, true);
+
+/* ===== XP Rank Tiers: Bronze → Grandmaster ===== */
+const TIERS = [
+  { name: 'Bronze', need: 0, icon: '🥉', cls: 'bronze' },
+  { name: 'Silver', need: 200, icon: '🥈', cls: 'silver' },
+  { name: 'Gold', need: 500, icon: '🥇', cls: 'gold' },
+  { name: 'Platinum', need: 1000, icon: '💠', cls: 'platinum' },
+  { name: 'Diamond', need: 2000, icon: '💎', cls: 'diamond' },
+  { name: 'Heroic', need: 3500, icon: '🔥', cls: 'heroic' },
+  { name: 'Master', need: 5500, icon: '👑', cls: 'master' },
+  { name: 'Grandmaster', need: 8000, icon: '🏆', cls: 'grandmaster' }
+];
+function tierOf(xp) {
+  let t = TIERS[0], next = null;
+  for (let i = 0; i < TIERS.length; i++) { if (xp >= TIERS[i].need) { t = TIERS[i]; next = TIERS[i + 1] || null; } }
+  const pct = next ? Math.min(100, Math.round((xp - t.need) / (next.need - t.need) * 100)) : 100;
+  return { tier: t, next, pct, left: next ? next.need - xp : 0 };
+}
+function tierCardHtml(xp) {
+  const { tier, next, pct, left } = tierOf(xp);
+  return `<div class="card tierCard tier-${tier.cls}" id="tierCard">
+    <div class="tierTop"><div class="tierEmblem">${tier.icon}</div>
+      <div><div class="tierName">${tier.name.toUpperCase()}</div>
+      <div class="muted">${bnNum(xp)} XP${next ? ' · ' + L('পরের ধাপ', 'Next') + ' ' + next.icon + ' ' + next.name + ' — ' + L('আরো', 'need') + ' ' + bnNum(left) + ' XP' : ' · ' + L('সর্বোচ্চ ধাপ!', 'Highest tier!')}</div></div>
+      <div class="tierPct">${bnNum(pct)}%</div></div>
+    <div class="tierBar"><div style="width:${pct}%"></div></div>
+    <div class="tierLadder">${TIERS.map(t => `<div class="tierStep ${xp >= t.need ? 'unlocked' : 'locked'} ${t.name === tier.name ? 'current' : ''}" title="${t.name} · ${t.need} XP">
+      <div class="tierStepIcon">${xp >= t.need ? t.icon : '🔒'}</div><small>${t.name}</small><small class="muted">${bnNum(t.need)}</small></div>`).join('')}</div>
+    <div class="muted" style="text-align:center">${L('ম্যাচ খেললেই XP বাড়বে — জিতলে আর কিল করলে আরো বেশি! ধাপ যত উপরে, প্রোফাইল তত প্রিমিয়াম।', 'Play matches to earn XP — wins and kills give more! Higher tier, more premium profile.')}</div>
+  </div>`;
+}
+const _renderTier = render;
+render = async function () {
+  await _renderTier();
+  try {
+    if (!IS_APP || !me) return;
+    if (page === 'profile') {
+      const old = document.getElementById('proLevel'); if (old) old.remove();
+      const xp = Number(me.user.xp || 0);
+      const { tier } = tierOf(xp);
+      const head = document.querySelector('.profileHead');
+      if (head) {
+        head.classList.add('tierHead', 'tier-' + tier.cls);
+        const h2 = head.querySelector('h2');
+        if (h2 && !head.querySelector('.tierBadge'))
+          h2.insertAdjacentHTML('beforeend', ` <span class="tierBadge tier-${tier.cls}">${tier.icon} ${tier.name}</span>`);
+      }
+      if (!document.getElementById('tierCard')) {
+        const bal = document.querySelector('.balanceCard');
+        if (bal) bal.insertAdjacentHTML('beforebegin', tierCardHtml(xp));
+      }
+    }
+    if (page === 'playerProfile' && searchedPlayer) {
+      const { tier } = tierOf(Number(searchedPlayer.xp || 0));
+      const pp = document.querySelector('.ppHead');
+      if (pp && !document.getElementById('tierCard')) {
+        pp.classList.add('tierHead', 'tier-' + tier.cls);
+        pp.insertAdjacentHTML('afterend', tierCardHtml(Number(searchedPlayer.xp || 0)));
+      }
+    }
+  } catch (e) {}
+};
