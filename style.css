@@ -600,3 +600,11 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
 /* iPhone-smooth dock: pill follows finger 1:1 */
 .dockPill{transition:opacity .25s!important;will-change:transform}
 #bottomNav button .bIcon{transition:transform .12s linear;display:inline-block;will-change:transform}
+
+/* Dock glitch fix: no overlapping page animation, no button transition fight */
+#app>*{animation:pageFade .22s ease both!important}
+@keyframes pageFade{from{opacity:0}to{opacity:1}}
+#bottomNav button{transition:none!important}
+#bottomNav button .bIcon{transition:none!important}
+#bottomNav{transform:none!important}
+#bottomNav.dockSliding{transform:none!important}
