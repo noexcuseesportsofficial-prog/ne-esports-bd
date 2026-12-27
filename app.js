@@ -1549,7 +1549,7 @@ function toggleNotifSound() {
   try {
     if (notifAudio) { notifAudio.pause(); notifAudio.currentTime = 0; }
     if (window.speechSynthesis) speechSynthesis.cancel();
-    const a = new Audio(turningOn ? '/voice-notif-on.mp3' : '/voice-notif-off.mp3');
+    const a = new Audio((lang === 'bn' ? '/voice-bn-' : '/voice-') + (turningOn ? 'notif-on.mp3' : 'notif-off.mp3'));
     a.volume = 1; a.play().catch(() => {});
   } catch {}
   render();
@@ -1665,12 +1665,14 @@ function playNotifVoiceFile(type) {
   } catch { return false; }
 }
 function actionVoiceUrl(type, title) {
+  const bn = lang === 'bn';
+  const pre = bn ? '/voice-bn-' : '/voice-';
   const rejected = /❌|rejected|বাতিল/i.test(title || '');
-  if (type === 'join') return '/voice-joined.mp3';
-  if (['gift','prize','refund','announcement','result'].includes(type)) return '/voice-' + type + '.mp3';
-  if (type === 'deposit') return rejected ? '/voice-deposit-reject.mp3' : '/voice-deposit-ok.mp3';
-  if (type === 'withdraw') return rejected ? '/voice-withdraw-reject.mp3' : '/voice-withdraw-ok.mp3';
-  return NOTIF_VOICE_URL; /* join / room / others: Come play NE Esports BD */
+  if (type === 'join') return pre + 'joined.mp3';
+  if (['gift','prize','refund','announcement','result'].includes(type)) return pre + type + '.mp3';
+  if (type === 'deposit') return pre + (rejected ? 'deposit-reject.mp3' : 'deposit-ok.mp3');
+  if (type === 'withdraw') return pre + (rejected ? 'withdraw-reject.mp3' : 'withdraw-ok.mp3');
+  return bn ? '/voice-bn-room.mp3' : NOTIF_VOICE_URL; /* room: Come play / খেলতে আসো NE Esports BD-তে */
 }
 function playActionVoice(url, type) {
   if (!notifSoundOn() || !audioUnlocked) return false;
