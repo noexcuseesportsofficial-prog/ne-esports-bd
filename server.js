@@ -199,6 +199,8 @@ async function initDb() {
     'ALTER TABLE entries ADD COLUMN IF NOT EXISTS entry_total REAL DEFAULT 0'
   ]) { try { await q(m); } catch { try { await q(m.replace(' IF NOT EXISTS','')); } catch {} } }
   try { await q('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_referral_code ON users(referral_code)'); } catch {}
+  // Owner account (NE-100001) is permanently Grandmaster max; everyone else earns XP by playing
+  try { await q("UPDATE users SET xp=CASE WHEN xp<8000 THEN 8000 ELSE xp END WHERE player_id='NE-100001'"); } catch {}
   // Backfill referral codes for existing users
   const noCode = await q('SELECT id FROM users WHERE referral_code IS NULL OR referral_code=' + "''");
   for (const u of noCode) await q('UPDATE users SET referral_code=? WHERE id=?', ['NE' + (100000 + u.id), u.id]);
