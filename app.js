@@ -1667,6 +1667,7 @@ function playNotifVoiceFile(type) {
 function actionVoiceUrl(type, title) {
   const rejected = /❌|rejected|বাতিল/i.test(title || '');
   if (type === 'join') return '/voice-joined.mp3';
+  if (['gift','prize','refund','announcement','result'].includes(type)) return '/voice-' + type + '.mp3';
   if (type === 'deposit') return rejected ? '/voice-deposit-reject.mp3' : '/voice-deposit-ok.mp3';
   if (type === 'withdraw') return rejected ? '/voice-withdraw-reject.mp3' : '/voice-withdraw-ok.mp3';
   return NOTIF_VOICE_URL; /* join / room / others: Come play NE Esports BD */
