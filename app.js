@@ -2302,3 +2302,61 @@ render = async function () {
     }
   } catch (e) {}
 };
+
+/* ===== Premium tier avatar frames (Prime-style wings/crown, no number) ===== */
+const TIER_FRAME = {
+  bronze:     { c1:'#92400e', c2:'#f59e0b', c3:'#fde68a', wings:1, scale:.82, crown:0, gem:0 },
+  silver:     { c1:'#6b7280', c2:'#d1d5db', c3:'#ffffff', wings:1, scale:.9,  crown:0, gem:0 },
+  gold:       { c1:'#b45309', c2:'#facc15', c3:'#fef3c7', wings:2, scale:.96, crown:1, gem:0 },
+  platinum:   { c1:'#0e7490', c2:'#67e8f9', c3:'#ecfeff', wings:2, scale:1.02, crown:1, gem:1 },
+  diamond:    { c1:'#0369a1', c2:'#38bdf8', c3:'#e0f2fe', wings:3, scale:1.08, crown:1, gem:1 },
+  heroic:     { c1:'#991b1b', c2:'#f97316', c3:'#fde68a', wings:3, scale:1.14, crown:2, gem:1 },
+  master:     { c1:'#6d28d9', c2:'#c084fc', c3:'#fae8ff', wings:4, scale:1.2,  crown:2, gem:1 },
+  grandmaster:{ c1:'#b45309', c2:'#facc15', c3:'#ffffff', wings:4, scale:1.3,  crown:3, gem:1 }
+};
+function tierFrameSvg(cls) {
+  const f = TIER_FRAME[cls] || TIER_FRAME.bronze;
+  const gid = 'tg-' + cls;
+  let feathers = '';
+  for (let i = 0; i < f.wings; i++) {
+    const y = 118 - i * 22, len = (58 + i * 13) * f.scale, lift = 26 + i * 16;
+    feathers += `<path d="M62 ${y} L${62 - len} ${y - lift} L${58 - len * .55} ${y + 6} L${62 - len * .8} ${y + 18} L64 ${y + 22} Z" fill="url(#${gid})" stroke="${f.c1}" stroke-width="2"/>`;
+    feathers += `<path d="M138 ${y} L${138 + len} ${y - lift} L${142 + len * .55} ${y + 6} L${138 + len * .8} ${y + 18} L136 ${y + 22} Z" fill="url(#${gid})" stroke="${f.c1}" stroke-width="2"/>`;
+  }
+  let crown = '';
+  if (f.crown) {
+    const w = 34 + f.crown * 12, h = 20 + f.crown * 9, cy = 46 - f.crown * 4;
+    crown = `<path d="M${100 - w} ${cy + h} L${100 - w - 6} ${cy - 8} L${100 - w * .45} ${cy + 8} L100 ${cy - h} L${100 + w * .45} ${cy + 8} L${100 + w + 6} ${cy - 8} L${100 + w} ${cy + h} Z" fill="url(#${gid})" stroke="${f.c1}" stroke-width="2.5"/>`;
+  }
+  const gem = f.gem ? `<path d="M100 158 L112 172 L100 190 L88 172 Z" fill="${f.c2}" stroke="${f.c3}" stroke-width="2"/>` : '';
+  const spikes = cls === 'grandmaster' || cls === 'master'
+    ? `<path d="M38 62 L22 30 L52 48 Z M162 62 L178 30 L148 48 Z" fill="${f.c3}" opacity=".9"/>` : '';
+  return `<svg class="tierFrameSvg" viewBox="0 0 200 200" aria-hidden="true">
+    <defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="${f.c3}"/><stop offset=".5" stop-color="${f.c2}"/><stop offset="1" stop-color="${f.c1}"/>
+    </linearGradient></defs>
+    ${spikes}${feathers}${crown}
+    <circle cx="100" cy="106" r="54" fill="none" stroke="url(#${gid})" stroke-width="${5 + f.wings}"/>
+    <circle cx="100" cy="106" r="61" fill="none" stroke="${f.c2}" stroke-width="1.6" opacity=".65"/>
+    ${gem}</svg>`;
+}
+function addTierFrame(avatarEl, cls) {
+  if (!avatarEl || avatarEl.querySelector('.tierFrameSvg')) return;
+  avatarEl.classList.add('framedAvatar', 'tier-' + cls);
+  avatarEl.insertAdjacentHTML('beforeend', tierFrameSvg(cls));
+}
+const _renderFrame = render;
+render = async function () {
+  await _renderFrame();
+  try {
+    if (!IS_APP) return;
+    if (page === 'profile' && me) {
+      const { tier } = tierOf(Number(me.user.xp || 0));
+      addTierFrame(document.querySelector('.profileHead .avatar'), tier.cls);
+    }
+    if (page === 'playerProfile' && searchedPlayer) {
+      const { tier } = tierOf(Number(searchedPlayer.xp || 0));
+      addTierFrame(document.querySelector('.ppAvatar'), tier.cls);
+    }
+  } catch (e) {}
+};
