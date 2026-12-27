@@ -701,3 +701,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
 .profileHead,.ppHead{background:transparent!important;box-shadow:none!important}
 .profileHead .avatar,.ppAvatar{width:132px!important;height:132px!important;border-radius:50%!important;background:transparent!important}
 .framedAvatar{background:transparent!important}
+
+.authTabs{display:flex;gap:8px;margin-bottom:16px}
+.authTabs button{flex:1;padding:12px;border-radius:16px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;font-weight:800;backdrop-filter:blur(14px)}
+.authTabs button.on{background:linear-gradient(90deg,#2563eb,#06d6e9)}

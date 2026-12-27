@@ -1024,7 +1024,7 @@ function navHtml() {
 }
 function bottomNavHtml() {
   const items = me ? [['modes', '🎮', L('মোড', 'Modes')], ['profile', '👤', t('profile')]]
-                   : [['modes', '🎮', L('মোড', 'Modes')], ['login', '👤', t('login')]];
+                   : [['modes', '🎮', L('মোড', 'Modes')], ['login', '👤', t('login')], ['register', '📝', t('register')]];
   return items.map(([p, icon, label]) => `<button class="${page === p ? 'on' : ''}" onclick="showPage('${p}')"><span class="bIcon">${icon}</span>${label}</button>`).join('');
 }
 async function render() {
@@ -2043,7 +2043,7 @@ function bottomNavHtml() {
        ['wallet', '👛', L('ওয়ালেট', 'Wallet')],
        ['notifications', '🔔', L('নোটিফিকেশন', 'Alerts')],
        ['profile', '👤', t('profile')]]
-    : [['modes', '🎮', L('মোড', 'Modes')], ['login', '👤', t('login')]];
+    : [['modes', '🎮', L('মোড', 'Modes')], ['login', '👤', t('login')], ['register', '📝', t('register')]];
   return items.map(([p, icon, label]) => {
     const badge = (p === 'notifications' && unreadCount()) ? `<span class="glassBadge">${unreadCount() > 99 ? '99+' : unreadCount()}</span>` : '';
     return `<button class="${page === p ? 'on' : ''}" onclick="showPage('${p}')"><span class="bIcon">${icon}${badge}</span><span class="bLabel">${label}</span></button>`;
@@ -2687,3 +2687,12 @@ render = async function () {
     }
   } catch (e) {}
 };
+
+/* Login + Register both tabs on auth pages */
+(function(){const _r=render;render=async function(){await _r();try{
+  if(page==='login'||page==='register'){
+    const card=document.querySelector('#app .card'); if(!card||card.querySelector('.authTabs'))return;
+    const tabs=document.createElement('div');tabs.className='authTabs';
+    tabs.innerHTML=`<button class="${page==='login'?'on':''}" onclick="showPage('login')">${t('login')}</button><button class="${page==='register'?'on':''}" onclick="showPage('register')">${t('register')}</button>`;
+    card.prepend(tabs);
+  }}catch(e){}};})();
