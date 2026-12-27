@@ -2498,6 +2498,7 @@ render = async function () {
     if (!p) { p = document.createElement('span'); p.className = 'dockPill'; n.prepend(p); }
     return p;
   }
+  let pos = null, vel = 0;
   function paint() {
     raf = 0;
     const n = nav(), p = pill(); if (!n || !p) return;
@@ -2505,11 +2506,17 @@ render = async function () {
     const btns = [...n.querySelectorAll('button')];
     if (!btns.length) return;
     const w = btns[0].offsetWidth;
-    const x = Math.max(6, Math.min(r.width - w - 6, lastX - r.left - w / 2));
-    p.style.width = w + 'px';
-    p.style.transform = 'translateX(' + x + 'px)'; /* 1:1 with finger, no steps */
+    const target = Math.max(w / 2 + 6, Math.min(r.width - w / 2 - 6, lastX - r.left));
+    if (pos === null) pos = target;
+    /* jelly spring: pill stretches while travelling, settles round (space slider style) */
+    vel += (target - pos) * 0.32; vel *= 0.62; pos += vel;
+    const stretch = Math.min(0.85, Math.abs(target - pos) / (w * 0.9));
+    const pw = w * (1 + stretch);
+    const x = Math.max(4, Math.min(r.width - pw - 4, pos - pw / 2));
+    p.style.width = pw.toFixed(1) + 'px';
+    p.style.transform = 'translateX(' + x.toFixed(1) + 'px)';
     p.style.opacity = '1';
-    const cx = lastX - r.left;
+    const cx = pos;
     btns.forEach(b => {
       const bc = b.offsetLeft + b.offsetWidth / 2;
       const d = Math.min(1, Math.abs(cx - bc) / (w * 1.15));
@@ -2517,6 +2524,7 @@ render = async function () {
       if (icon) icon.style.transform = 'scale(' + (1.28 - d * 0.28).toFixed(3) + ') translateY(' + (-3 + d * 3).toFixed(1) + 'px)';
       b.style.opacity = String(1 - d * 0.35);
     });
+    if (dragging || Math.abs(target - pos) > 0.4 || Math.abs(vel) > 0.4) raf = requestAnimationFrame(paint);
   }
   function queue(x) { lastX = x; if (!raf) raf = requestAnimationFrame(paint); }
   function nearestBtn() {
@@ -2533,7 +2541,7 @@ render = async function () {
     const n = nav(); if (!n) return;
     const el = document.elementFromPoint(e.clientX, e.clientY);
     if (!el || !el.closest || !el.closest('#bottomNav')) return;
-    dragging = true; n.classList.add('dockSliding'); queue(e.clientX);
+    dragging = true; pos = null; vel = 0; n.classList.add('dockSliding'); queue(e.clientX);
   }, { passive: true });
   document.addEventListener('pointermove', e => { if (dragging) queue(e.clientX); }, { passive: true });
   ['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, e => {
