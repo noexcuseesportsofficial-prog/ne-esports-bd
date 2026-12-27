@@ -1299,6 +1299,9 @@ function startCountdownTicker() {
 }
 const totalPrize = x => (+x.prize1 || 0) + (+x.prize2 || 0) + (+x.prize3 || 0) + (+x.special || 0);
 const matchType = x => /duo/i.test(x.mode) ? 'Duo' : /squad|clash|4 vs 4/i.test(x.mode) ? 'Squad' : /solo|lone|headshot|survival/i.test(x.mode) ? 'Solo' : x.mode;
+const MODE_TEAM_SIZES = {'Solo BR':[1,2,4],'Duo BR':[1,2,4],'BR Squad':[1,2,4],'Survival':[1,2,4],'Free Match':[1,2,4],'Pro League':[4],'CS 4 vs 4':[4],'Clash Squad':[4],'CS Squad':[4],'CS Duo':[2],'Lone Wolf':[1],'CS Headshot':[1],'CS Solo':[1],'Lose 2 Win':[1],'Last Win':[1]};
+const teamSizesFor = x => (x.teamSizes && x.teamSizes.length ? x.teamSizes : MODE_TEAM_SIZES[x.mode] || [1,2,4]);
+let cardPrizeOpen = {};
 
 function tournamentCard(x) {
   const myEntry = me && me.myEntries.find(e => e.tournament_id === x.id);
@@ -1322,13 +1325,15 @@ function tournamentCard(x) {
       <div><small>${L('প্রতি কিল', 'PER KILL')}</small><b>${x.per_kill}</b></div>
       <div><small>${L('এন্ট্রি ফি', 'ENTRY FEE')}</small><b>${x.entry_fee}</b></div>
     </div>
-    <button class="viewMore" onclick="openMatch(${x.id})">${L('আরো দেখুন', 'VIEW MORE')}</button>
+    <div class="cardBtnRow"><button class="viewMore" onclick="openMatch(${x.id})">${L('আরো দেখুন', 'VIEW MORE')}</button>
+    <button class="viewMore prizeCardBtn" onclick="cardPrizeOpen[${x.id}]=!cardPrizeOpen[${x.id}];render()">👁 ${L('প্রাইজ পুল', 'PRIZE POOL')}</button></div>
+    ${cardPrizeOpen[x.id] ? prizePoolBoxHtml(x) : ''}
     <div class="slotBar"><div style="width:${pct}%"></div></div>
     <div class="slotRow">
       <span class="needPill">${need} ${L('জন প্লেয়ার লাগবে', 'Players Need')}</span>
       <span class="joinedPill">${x.joined}/${x.slots}</span>
       ${joined ? `<button class="joinBtn joinedBtn" onclick="openMatch(${x.id})">${L('জয়েন করেছেন', 'JOINED')}</button>`
-        : isOpen ? `<button class="joinBtn" onclick="openMatch(${x.id})">${L('জয়েন', 'JOIN')}</button>`
+        : isOpen ? `<button class="joinBtn" onclick="openMatchJoin(${x.id})">${L('জয়েন', 'JOIN')}</button>`
         : `<button class="joinBtn closedBtn" onclick="openMatch(${x.id})">${x.status === 'completed' ? L('শেষ', 'ENDED') : L('বন্ধ', 'CLOSED')}</button>`}
     </div>
     ${joined ? roomBoxHtml(myEntry) : ''}
@@ -1349,7 +1354,10 @@ function tournamentsPage() {
     <button class="${matchTab === 'results' ? 'on' : ''}" onclick="matchTab='results';render()">🏆 ${L('রেজাল্ট', 'RESULTS')}</button>
   </div>
   <div class="matchList">${shown.map(x => matchTab === 'results' ? resultCard(x) : tournamentCard(x)).join('') ||
-    `<p class="muted">${matchTab === 'results' ? L('এখনো কোনো রেজাল্ট নেই।', 'No results yet.') : L('এখন কোনো ম্যাচ নেই।', 'No matches right now.')}</p>`}</div>`;
+    (matchTab === 'results' ? `<p class="muted">${L('এখনো কোনো রেজাল্ট নেই।', 'No results yet.')}</p>`
+    : `<div class="card emptyModeCard"><div style="font-size:40px">🎮</div><h3>${esc(selectedMode||'')} — ${L('এখন কোনো ম্যাচ নেই','No match right now')}</h3>
+       <p class="muted">${L('অ্যাডমিন ম্যাচ তৈরি করলেই এখানে জয়েন বাটন, প্রাইজ পুল, কাউন্টডাউন আর রুম আইডি সিস্টেমসহ ম্যাচ দেখা যাবে।','When admin creates a match, it will appear here with JOIN button, prize pool, countdown and room ID system.')}</p>
+       <div class="emptyModeBtns"><button class="btn" disabled>🎟 ${L('জয়েন','JOIN')}</button><button class="btn ghost" disabled>👁 ${L('প্রাইজ পুল','PRIZE POOL')}</button></div></div>`)}</div>`;
 }
 function resultCard(x) {
   const res = x.results || [];
@@ -1361,12 +1369,22 @@ function resultCard(x) {
       ${res.map(r => `<tr><td>${r.position === 1 ? '🥇' : r.position === 2 ? '🥈' : r.position === 3 ? '🥉' : r.position}</td>
       <td>${esc((r.gameNames && r.gameNames.length ? r.gameNames.join(', ') : r.username))}</td><td>${r.kills}</td><td>৳${r.paid}</td></tr>`).join('')}</table>`
       : `<p class="muted">${L('রেজাল্ট শীঘ্রই দেওয়া হবে।', 'Results will be published soon.')}</p>`}
-    <button class="viewMore" onclick="openMatch(${x.id})">${L('আরো দেখুন', 'VIEW MORE')}</button></div>`;
+    <div class="cardBtnRow"><button class="viewMore" onclick="openMatch(${x.id})">${L('আরো দেখুন', 'VIEW MORE')}</button>
+    <button class="viewMore prizeCardBtn" onclick="cardPrizeOpen[${x.id}]=!cardPrizeOpen[${x.id}];render()">👁 ${L('প্রাইজ পুল', 'PRIZE POOL')}</button></div>
+    ${cardPrizeOpen[x.id] ? prizePoolBoxHtml(x) : ''}</div>`;
 }
 
+function prizePoolBoxHtml(x){return `<div class="prizePoolBox">
+        <div><span>🥇 ${L('১ম প্রাইজ', '1st Prize')}</span><b>৳${x.prize1}</b></div>
+        <div><span>🥈 ${L('২য় প্রাইজ', '2nd Prize')}</span><b>৳${x.prize2}</b></div>
+        <div><span>🥉 ${L('৩য় প্রাইজ', '3rd Prize')}</span><b>৳${x.prize3}</b></div>
+        <div><span>⚡ ${L('প্রতি কিল', 'Per Kill')}</span><b>৳${x.per_kill}</b></div>
+        ${x.special ? `<div><span>🎁 ${L('স্পেশাল', 'Special')}</span><b>৳${x.special}</b></div>` : ''}
+      </div>`;}
+function openMatchJoin(id){ openMatch(id); const x=state.tournaments.find(t2=>t2.id===id); if(x){ joinTeamSize=teamSizesFor(x)[0]; } if(!me){ showPage('register'); return; } joinOpen=true; render(); }
 function openMatch(id) {
   selectedMatchId = id; joinOpen = false; showPrizePool = false; showParticipants = false;
-  joinTeamSize = 1; joinNames = ['', '', '', ''];
+  const _x = state && state.tournaments.find(t2=>t2.id===id); joinTeamSize = _x ? teamSizesFor(_x)[0] : 1; joinNames = ['', '', '', ''];
   showPage('matchDetail');
 }
 function defaultRules(x) {
@@ -1405,13 +1423,7 @@ function matchDetailPage() {
         <div><small>🎟 ${L('এন্ট্রি ফি', 'ENTRY FEE')}</small><b>${Number(x.entry_fee) === 0 ? L('ফ্রি এন্ট্রি', 'FREE ENTRY') : '৳' + x.entry_fee}</b></div>
         <button class="prizePoolBtn" onclick="showPrizePool=!showPrizePool;render()">👁 ${L('প্রাইজ পুল', 'PRIZE POOL')}</button>
       </div>
-      ${showPrizePool ? `<div class="prizePoolBox">
-        <div><span>🥇 ${L('১ম প্রাইজ', '1st Prize')}</span><b>৳${x.prize1}</b></div>
-        <div><span>🥈 ${L('২য় প্রাইজ', '2nd Prize')}</span><b>৳${x.prize2}</b></div>
-        <div><span>🥉 ${L('৩য় প্রাইজ', '3rd Prize')}</span><b>৳${x.prize3}</b></div>
-        <div><span>⚡ ${L('প্রতি কিল', 'Per Kill')}</span><b>৳${x.per_kill}</b></div>
-        ${x.special ? `<div><span>🎁 ${L('স্পেশাল', 'Special')}</span><b>৳${x.special}</b></div>` : ''}
-      </div>` : ''}
+      ${showPrizePool ? prizePoolBoxHtml(x) : ''}
     </div>
   </div>
   <div class="card rulesCard"><h3>⚖ ${L('নিয়মকানুন', 'RULES & REGULATIONS')}</h3>
@@ -1450,7 +1462,7 @@ function joinSheetHtml(x, need) {
       <div class="confirmLine"><span>${L('জনপ্রতি এন্ট্রি ফি', 'Minimum Entry Fee')} :</span><b>৳${x.entry_fee}</b></div>
       <span class="spotsLeft">${need} ${L('টা স্লট বাকি', 'Spots left')}</span>
     </div>
-    <div class="teamRow">${teamBtn(1, 'Solo')}${teamBtn(2, 'Duo')}${teamBtn(4, 'Squad')}</div>
+    <div class="teamRow">${teamSizesFor(x).map(n=>teamBtn(n, n===1?'Solo':n===2?'Duo':'Squad')).join('')}</div>
     <p class="totalFee">${L('মোট এন্ট্রি ফি', 'Total Entry Fee')}: <b>৳${total}</b></p>
     ${Array.from({ length: joinTeamSize }, (_, i) =>
       `<input id="jn_${i}" class="gameNameInput" placeholder="${L('গেম নাম দিন', 'Enter Game Name')} ${i + 1}" value="${esc(joinNames[i] || '')}">`).join('')}
@@ -1488,6 +1500,7 @@ function notificationsPage() {
   return `<div class="pageHead"><button class="backBtn" onclick="showPage('profile')">←</button><h2>🔔 ${L('নোটিফিকেশন','Notifications')}</h2>
     <button class="chip" onclick="toggleNotifSound()" title="${L('নোটিফিকেশন সাউন্ড','Notification sound')}">${notifSoundOn() ? '🔊' : '🔇'}</button>
     ${unreadCount() ? `<button class="chip" onclick="markAllNotifsRead()">${L('সব পড়া হয়েছে','Mark all read')}</button>` : ''}</div>
+  <p class="muted" style="text-align:center;margin:4px 0 10px">🔊 ${L('নোটিফিকেশন এলে ভয়েসে বলবে:','Notification voice will say:')} “Come play NE Esports BD”</p>
   <div class="notifList">${list.map(n => `<button class="notifRow ${n.is_read ? '' : 'unread'}" onclick="openNotification(${n.id}, ${n.tournament_id || 'null'})">
     <span class="notifIcon">${notifIcon(n.type)}</span>
     <span class="notifMain"><b>${esc(n.title)}</b><span>${esc(n.body || '')}</span>
@@ -1507,25 +1520,92 @@ async function openNotification(id, tournamentId) {
   if (tournamentId && state && state.tournaments.some(x => x.id === tournamentId)) openMatch(tournamentId);
   else render();
 }
-/* Notification sound: generated chime (no file needed). Room ID = urgent triple chime. */
-let audioCtx = null;
+/* Notification voice: plays the chosen heavy monster-voice file
+   /notify-voice.mp3 ("Come play NE Esports BD"). If the file cannot play,
+   Web Speech TTS is the next fallback, then the chime. Browsers/WebView
+   require a user tap before audio can play, so the first tap/click/keypress
+   unlocks the audio element, AudioContext and speechSynthesis. */
+const NOTIF_VOICE_TEXT = 'Come play NE Esports BD';
+const NOTIF_VOICE_URL = '/notify-voice.mp3';
+let audioCtx = null, audioUnlocked = false, notifVoice = null, voicePrimed = false;
+let notifAudio = null, notifAudioPrimed = false;
+function getNotifAudio() {
+  if (!notifAudio) {
+    notifAudio = new Audio(NOTIF_VOICE_URL);
+    notifAudio.preload = 'auto';
+    notifAudio.volume = 1;
+  }
+  return notifAudio;
+}
+try { getNotifAudio().load(); } catch {}
 function notifSoundOn() { return localStorage.getItem('notifSound') !== 'off'; }
 function toggleNotifSound() {
   localStorage.setItem('notifSound', notifSoundOn() ? 'off' : 'on');
-  if (notifSoundOn()) playNotifSound('gift');
+  if (notifSoundOn()) { unlockAudio(true); playNotifSound('gift'); }
+  else {
+    try { if (notifAudio) { notifAudio.pause(); notifAudio.currentTime = 0; } } catch {}
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch {}
+  }
   render();
 }
-function unlockAudio() {
+function pickNotifVoice() {
+  try {
+    if (!('speechSynthesis' in window)) return null;
+    const voices = speechSynthesis.getVoices() || [];
+    notifVoice =
+      voices.find(v => /^en[-_]US/i.test(v.lang || '') && /female|zira|samantha|google us english/i.test(v.name || '')) ||
+      voices.find(v => /^en[-_]US/i.test(v.lang || '')) ||
+      voices.find(v => /^en[-_]GB/i.test(v.lang || '')) ||
+      voices.find(v => /^en/i.test(v.lang || '')) ||
+      null;
+    return notifVoice;
+  } catch { return null; }
+}
+try {
+  if ('speechSynthesis' in window) {
+    pickNotifVoice();
+    speechSynthesis.addEventListener('voiceschanged', pickNotifVoice);
+  }
+} catch {}
+function unlockAudio(fromGesture) {
+  if (fromGesture) audioUnlocked = true;
+  try {
+    const a = getNotifAudio();
+    if (fromGesture && !notifAudioPrimed) {
+      notifAudioPrimed = true;
+      /* Prime inside the tap gesture (muted play/pause) so later
+         notification playback is allowed in Android WebView/Chrome. */
+      a.muted = true;
+      const p = a.play();
+      if (p && p.then) p.then(() => { a.pause(); a.currentTime = 0; a.muted = false; })
+        .catch(() => { a.muted = false; notifAudioPrimed = false; });
+      else { a.pause(); a.currentTime = 0; a.muted = false; }
+    }
+  } catch {}
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === 'suspended') audioCtx.resume();
   } catch {}
-}
-['touchstart','click','keydown'].forEach(ev => document.addEventListener(ev, unlockAudio, { passive: true }));
-function playNotifSound(type) {
-  if (!notifSoundOn()) return;
   try {
-    unlockAudio(); if (!audioCtx) return;
+    if ('speechSynthesis' in window) {
+      pickNotifVoice();
+      if (speechSynthesis.paused) speechSynthesis.resume();
+      if (fromGesture && !voicePrimed) {
+        voicePrimed = true;
+        /* Silent utterance inside the tap gesture unlocks TTS on Android WebView/Chrome. */
+        const u = new SpeechSynthesisUtterance(' ');
+        u.volume = 0; u.rate = 1; u.lang = 'en-US';
+        speechSynthesis.speak(u);
+      }
+    }
+  } catch {}
+}
+['touchstart','click','keydown'].forEach(ev => document.addEventListener(ev, () => unlockAudio(true), { passive: true }));
+function playNotifChime(type) {
+  try {
+    if (!audioCtx) unlockAudio();
+    if (!audioCtx) return false;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
     const urgent = type === 'room';
     const notes = urgent ? [880, 1174.66, 1567.98, 1174.66, 1567.98] : [880, 1318.51];
     const t0 = audioCtx.currentTime + 0.02;
@@ -1539,7 +1619,49 @@ function playNotifSound(type) {
       osc.connect(gain).connect(audioCtx.destination);
       osc.start(start); osc.stop(start + 0.45);
     });
-  } catch {}
+    return true;
+  } catch { return false; }
+}
+function speakNotifVoice(type) {
+  if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return false;
+  if (!audioUnlocked) return false; /* no tap yet: TTS would be blocked */
+  try {
+    if (speechSynthesis.paused) speechSynthesis.resume();
+    /* Room ID is urgent: interrupt any earlier voice. Others queue politely
+       but never stack more than one waiting utterance. */
+    if (type === 'room' || speechSynthesis.pending) speechSynthesis.cancel();
+    /* Spelled-out letters so TTS says "N E ... B D", not "nee ... bud". */
+    const u = new SpeechSynthesisUtterance('Come play N E Esports B D');
+    u.lang = 'en-US'; u.rate = type === 'room' ? 0.98 : 0.95; u.pitch = 1.05; u.volume = 1;
+    const voice = notifVoice || pickNotifVoice();
+    if (voice) { u.voice = voice; u.lang = voice.lang || 'en-US'; }
+    let started = false, fellBack = false;
+    const fallback = () => { if (!started && !fellBack) { fellBack = true; playNotifChime(type); } };
+    u.onstart = () => { started = true; };
+    u.onerror = fallback;
+    speechSynthesis.speak(u);
+    /* If TTS silently blocks (no onstart), fall back to the chime. */
+    setTimeout(fallback, 700);
+    return true;
+  } catch { return false; }
+}
+function playNotifVoiceFile(type) {
+  if (!audioUnlocked) return false; /* no tap yet: playback would be blocked */
+  try {
+    const a = getNotifAudio();
+    a.muted = false; a.volume = 1;
+    /* Restart from the beginning; room ID interrupts any earlier voice. */
+    try { a.pause(); a.currentTime = 0; } catch {}
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch {}
+    const p = a.play();
+    if (p && p.catch) p.catch(() => { if (!speakNotifVoice(type)) playNotifChime(type); });
+    return true;
+  } catch { return false; }
+}
+function playNotifSound(type) {
+  if (!notifSoundOn()) return;
+  /* Chosen monster-voice file first; TTS next; chime last. */
+  if (!playNotifVoiceFile(type) && !speakNotifVoice(type)) playNotifChime(type);
 }
 function showNotifBanner(n) {
   playNotifSound(n.type);
@@ -1562,7 +1684,8 @@ function handleFreshNotifs(fresh, unread) {
   me.notifications = [...fresh, ...(me.notifications || [])].slice(0, 50);
   if (typeof unread === 'number') me.unreadNotifications = unread;
   else me.unreadNotifications = unreadCount() + fresh.length;
-  fresh.slice().reverse().forEach((n, i) => setTimeout(() => showNotifBanner(n), i * 900));
+  /* Spaced out so the "Come play NE Esports BD" voice does not overlap itself. */
+  fresh.slice().reverse().forEach((n, i) => setTimeout(() => showNotifBanner(n), i * 2600));
   if (fresh.some(n => n.type === 'room'))
     load(false).then(() => { if (['notifications','matchDetail','tournaments'].includes(page)) render(); else updateBellChip(); });
   else if (page === 'notifications') render(); else updateBellChip();

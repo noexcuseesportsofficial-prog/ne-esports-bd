@@ -363,3 +363,5 @@ button,a,input,select,textarea,label{touch-action:manipulation}
 button{transition:transform .08s ease,opacity .08s ease}
 button:active{transform:scale(.97)}
 img{content-visibility:auto}
+
+.cardBtnRow{display:flex;gap:8px}.cardBtnRow .viewMore{flex:1}.emptyModeCard{text-align:center;padding:28px 18px}.emptyModeBtns{display:flex;gap:10px;justify-content:center;margin-top:14px}.emptyModeBtns .btn{opacity:.55}
