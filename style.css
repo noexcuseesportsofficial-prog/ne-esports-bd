@@ -538,3 +538,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
 /* Full profile logo visible inside the ring (no cropped text) */
 .profileHead .avatar,.ppAvatar{background:radial-gradient(circle,rgba(255,255,255,.14),rgba(255,255,255,.02) 70%)!important}
 .profileHead .avatar>img,.ppAvatar>img{width:80%!important;height:80%!important;margin:10%!important;object-fit:contain!important;border-radius:20%!important}
+
+/* Owner unique Rainbow */
+.ownerCard{text-align:center;padding:26px 16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 54px rgba(236,72,153,.55);border-color:rgba(240,171,252,.8)}
+.ownerTitle{font-size:34px;font-weight:900;letter-spacing:2px;background:linear-gradient(90deg,#22d3ee,#a855f7,#ec4899,#facc15,#22d3ee);background-size:240% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:btnFlow 2.2s linear infinite}
+.ownerBadge{display:inline-block;padding:3px 12px;border-radius:99px;font-size:12px;font-weight:900;vertical-align:middle;color:#fff;background:linear-gradient(90deg,#7c3aed,#ec4899,#22d3ee);border:1px solid rgba(255,255,255,.65)}
+.tier-owner .tierFrameSvg{filter:drop-shadow(0 0 24px rgba(236,72,153,.9)) drop-shadow(0 8px 20px rgba(0,0,0,.6));animation:framePulse 2s ease-in-out infinite}

@@ -2364,3 +2364,38 @@ render = async function () {
     }
   } catch (e) {}
 };
+
+/* ===== Owner unique Rainbow frame — NE ESPORTS BD, no level-up, no ladder ===== */
+TIER_FRAME.owner = { c1:'#7c3aed', c2:'#ec4899', c3:'#22d3ee', wings:4, scale:1.3, crown:3, gem:1 };
+function ownerCardHtml() {
+  return `<div class="card tierCard ownerCard" id="tierCard">
+    <div class="ownerTitle">NE ESPORTS BD</div>
+  </div>`;
+}
+const _renderOwner = render;
+render = async function () {
+  await _renderOwner();
+  try {
+    if (!IS_APP) return;
+    const isOwnerProfile = page === 'profile' && me && me.user.playerId === 'NE-100001';
+    const isOwnerSearched = page === 'playerProfile' && searchedPlayer && searchedPlayer.playerId === 'NE-100001';
+    if (!isOwnerProfile && !isOwnerSearched) return;
+    const oldCard = document.getElementById('tierCard');
+    if (oldCard) oldCard.outerHTML = ownerCardHtml();
+    document.querySelectorAll('.tierBadge').forEach(b => b.remove());
+    const head = document.querySelector(isOwnerProfile ? '.profileHead' : '.ppHead');
+    if (head) {
+      head.classList.add('ownerHead');
+      const h2 = head.querySelector('h2');
+      if (h2 && !head.querySelector('.ownerBadge'))
+        h2.insertAdjacentHTML('beforeend', ' <span class="ownerBadge">NE ESPORTS BD</span>');
+    }
+    const av = document.querySelector(isOwnerProfile ? '.profileHead .avatar' : '.ppAvatar');
+    if (av) {
+      const oldFrame = av.querySelector('.tierFrameSvg');
+      if (oldFrame) oldFrame.remove();
+      av.classList.add('framedAvatar', 'tier-owner');
+      av.insertAdjacentHTML('beforeend', tierFrameSvg('owner'));
+    }
+  } catch (e) {}
+};
