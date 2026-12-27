@@ -2705,14 +2705,16 @@ const MODE_SECTIONS=[
  {key:'sp',title:'Special Modes',sub:'Free Match, Lose 2 Win',cls:'secSp',modes:['Free Match','Lose 2 Win']}
 ];
 let openSection='';
-function toggleSection(k){openSection=openSection===k?'':k;render();}
+function toggleSection(k){openSection=k;page='sectionModes';render();}
+function sectionModesPage(){const sec=MODE_SECTIONS.find(s=>s.key===openSection)||MODE_SECTIONS[0];const modes=sec.modes.filter(m=>state.modes.includes(m));return `<div class="pageHead"><button class="backBtn" onclick="showPage('modes')">←</button><h2>${sec.title}</h2></div><div class="modeGrid">${modes.map(m=>`<button class="modeCard" onclick="openMode('${m.replace(/'/g,"\\'")}')">${modeArt(m)}<div class="modeName">${esc(m.toUpperCase())}</div><div class="modeCount">${(state.modeCounts&&state.modeCounts[m])||0} ${L('টা ম্যাচ আছে','matches available')}</div></button>`).join('')}</div>`;}
 (function(){const _r=render;render=async function(){await _r();try{
+  if(page==='sectionModes'&&state){document.querySelector('#app').innerHTML=sectionModesPage();return;}
   if(page!=='modes'||!state)return;
   const grid=document.querySelector('.modeGrid'); if(!grid||grid.dataset.sections)return; grid.dataset.sections='1';
   grid.outerHTML='<div class="secGrid">'+MODE_SECTIONS.map(sec=>{
     const modes=sec.modes.filter(m=>state.modes.includes(m));
     const total=modes.reduce((n,m)=>n+((state.modeCounts&&state.modeCounts[m])||0),0);
-    const cards=openSection===sec.key?`<div class="modeGrid secModes">${modes.map(m=>`<button class="modeCard" onclick="openMode('${m.replace(/'/g,"\\'")}')">${modeArt(m)}<div class="modeName">${esc(m.toUpperCase())}</div><div class="modeCount">${(state.modeCounts&&state.modeCounts[m])||0} ${L('টা ম্যাচ আছে','matches available')}</div></button>`).join('')}</div>`:'';
+    const cards='';
     return `<button class="secBanner ${sec.cls}" onclick="toggleSection('${sec.key}')">
       <img class="secLogo" src="/logo-banner.jpg" alt="NE ESPORTS BD">
       <span class="secText"><b>${sec.title}</b><small>${sec.sub}</small>
