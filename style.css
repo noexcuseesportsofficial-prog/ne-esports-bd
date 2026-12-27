@@ -695,3 +695,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
 .profileHead .avatar::before,.profileHead .avatar::after,.ppAvatar::before,.ppAvatar::after,
 .avatar::before,.avatar::after{content:none!important;display:none!important;background:none!important;box-shadow:none!important;animation:none!important}
 .avatar{background:transparent!important;border:0!important;animation:none!important}
+
+/* Black shadow disc removed for every ID */
+.ownerHead::before{-webkit-mask-image:none!important;mask-image:none!important;opacity:.35}
+.profileHead,.ppHead{background:transparent!important;box-shadow:none!important}
+.profileHead .avatar,.ppAvatar{width:132px!important;height:132px!important;border-radius:50%!important;background:transparent!important}
+.framedAvatar{background:transparent!important}
