@@ -608,3 +608,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
 #bottomNav button .bIcon{transition:none!important}
 #bottomNav{transform:none!important}
 #bottomNav.dockSliding{transform:none!important}
+
+/* Persistent dock pill is the active indicator (space-slider style) */
+#bottomNav button.on{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+.dockPill{top:5px;bottom:5px}

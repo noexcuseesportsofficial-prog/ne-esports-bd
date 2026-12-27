@@ -2514,6 +2514,7 @@ render = async function () {
     const stretch = Math.min(0.8, vel / (w * 0.55));
     const pw = w * (1 + stretch);
     const x = Math.max(4, Math.min(r.width - pw - 4, pos - pw / 2));
+    p.style.transition = 'none';
     p.style.width = pw.toFixed(1) + 'px';
     p.style.transform = 'translateX(' + x.toFixed(1) + 'px)';
     p.style.opacity = '1';
@@ -2528,6 +2529,20 @@ render = async function () {
     if (dragging && vel > 0.6) raf = requestAnimationFrame(paint);
   }
   function queue(x) { lastX = x; if (!raf) raf = requestAnimationFrame(paint); }
+  function placePill() {
+    if (dragging) return;
+    const n = nav(), p = pill(); if (!n || !p) return;
+    const on = n.querySelector('button.on') || n.querySelector('button');
+    if (!on) { p.style.opacity = '0'; return; }
+    p.style.transition = 'transform .45s cubic-bezier(.22,1,.36,1),width .45s cubic-bezier(.22,1,.36,1),opacity .2s';
+    p.style.width = on.offsetWidth + 'px';
+    p.style.transform = 'translateX(' + on.offsetLeft + 'px)';
+    p.style.opacity = '1';
+  }
+  const _obs = new MutationObserver(() => requestAnimationFrame(placePill));
+  const _startObs = () => { const n = nav(); if (n) { _obs.observe(n, { childList: true }); placePill(); } else setTimeout(_startObs, 300); };
+  _startObs();
+  window.addEventListener('resize', placePill);
   function nearestBtn() {
     const n = nav(); if (!n) return null;
     const r = n.getBoundingClientRect(), cx = lastX - r.left;
@@ -2551,10 +2566,11 @@ render = async function () {
     const n = nav(), btn = nearestBtn();
     if (n) {
       n.classList.remove('dockSliding');
-      const p = n.querySelector('.dockPill'); if (p) p.style.opacity = '0';
+      /* pill stays visible and glides to the chosen tab: no flash */
       n.querySelectorAll('button').forEach(b => { b.style.opacity = ''; const i = b.querySelector('.bIcon'); if (i) i.style.transform = ''; });
     }
     if (Math.abs(lastX - downX) > 12) suppressClick = true;
+    if (btn) { btn.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === btn)); placePill(); }
     if (btn && !btn.classList.contains('on')) { if (navigator.vibrate) navigator.vibrate(10); btn.click(); }
   }, { passive: true }));
   document.addEventListener('click', e => {
