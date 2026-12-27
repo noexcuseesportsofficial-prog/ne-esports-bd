@@ -756,3 +756,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#06D6E9;box-sh
 .payNumText{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
 .payNumText span{color:#c7d2fe;font-weight:700;word-break:break-all}
 .chanLogoImg{width:100%;height:auto;display:block;border-radius:10px}
+
+/* Password eye toggle: tap to show, tap again to hide (approved demo) */
+.passWrap{position:relative;display:block}
+.passWrap input{width:100%;padding-right:54px!important;box-sizing:border-box}
+.eyeBtn{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:transparent;border:0;font-size:20px;line-height:1;cursor:pointer;padding:8px;color:#c7d2fe}
+.eyeBtn.off{opacity:.65}
+.eyeBtn.off::after{content:'';position:absolute;left:5px;right:5px;top:50%;height:2px;background:#f87171;transform:rotate(-35deg);border-radius:2px}

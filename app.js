@@ -182,25 +182,33 @@ function homePage() {
   <details><summary>${lang === 'bn' ? 'রুম আইডি কোথায় পাবো?' : 'Where is the room ID?'}</summary><p class="muted">${lang === 'bn' ? 'জয়েন করা প্লেয়াররা প্রোফাইলে রুম আইডি ও পাসওয়ার্ড দেখতে পাবেন।' : 'Joined players see room ID & password in their profile.'}</p></details>
   <details><summary>${lang === 'bn' ? 'OTP কোড আসছে না কেন?' : 'OTP code not arriving?'}</summary><p class="muted">${t('codeHint')}</p></details>`;
 }
+function togglePass(btn) {
+  const i = btn.parentElement.querySelector('input'); if (!i) return;
+  const show = i.type === 'password';
+  i.type = show ? 'text' : 'password';
+  btn.classList.toggle('off', !show);
+  btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  i.focus();
+}
 function authPage(mode) {
   if (mode === 'register') return `<div class="card" style="max-width:520px;margin:auto"><h2>${t('register')}</h2>
     <label>${t('name')}</label><input id="f_name">
     <label>${t('username')}</label><input id="f_username" autocomplete="username">
     <label>${t('gmail')}</label><input id="f_email" type="email" autocomplete="email">
     <label>${t('mobile')}</label><input id="f_phone" type="tel"><div class="hint">${t('mobileHint')}</div>
-    <label>${t('password')}</label><input id="f_pass" type="password">
-    <label>${t('confirm')}</label><input id="f_confirm" type="password">
+    <label>${t('password')}</label><span class="passWrap"><input id="f_pass" type="password"><button type="button" class="eyeBtn off" onclick="togglePass(this)" aria-label="Show password">👁</button></span>
+    <label>${t('confirm')}</label><span class="passWrap"><input id="f_confirm" type="password"><button type="button" class="eyeBtn off" onclick="togglePass(this)" aria-label="Show password">👁</button></span>
     <button class="btn" style="width:100%" onclick="doRegister()">${t('register')}</button></div>`;
   return `<div class="card" style="max-width:520px;margin:auto"><h2>${t('login')}</h2>
     <label>${t('userOrEmail')}</label><input id="f_id" autocomplete="username">
-    <label>${t('password')}</label><input id="f_pass" type="password">
+    <label>${t('password')}</label><span class="passWrap"><input id="f_pass" type="password"><button type="button" class="eyeBtn off" onclick="togglePass(this)" aria-label="Show password">👁</button></span>
     <button class="btn" style="width:100%" onclick="doLogin()">${t('login')}</button>
     <p><a href="#" onclick="doForgot();return false">${t('forgot')}</a></p></div>`;
 }
 function otpPage() {
   return `<div class="card" style="max-width:520px;margin:auto"><h2>${t('code')}</h2><p class="muted">${t('codeHint')}</p>
     <input id="f_code" inputmode="numeric" maxlength="6" placeholder="123456">
-    ${otpCtx.purpose === 'reset' ? `<label>${t('password')}</label><input id="f_newpass" type="password"><label>${t('confirm')}</label><input id="f_newconfirm" type="password">` : ''}
+    ${otpCtx.purpose === 'reset' ? `<label>${t('password')}</label><span class="passWrap"><input id="f_newpass" type="password"><button type="button" class="eyeBtn off" onclick="togglePass(this)" aria-label="Show password">👁</button></span><label>${t('confirm')}</label><span class="passWrap"><input id="f_newconfirm" type="password"><button type="button" class="eyeBtn off" onclick="togglePass(this)" aria-label="Show password">👁</button></span>` : ''}
     <button class="btn" style="width:100%" onclick="doVerify()">${t('verify')}</button>
     <p><a href="#" onclick="doResend();return false">${t('resend')}</a></p></div>`;
 }
@@ -983,12 +991,12 @@ function authPage(mode) {
     <div class="hint">${L('একটা Gmail দিয়ে একটাই অ্যাকাউন্ট খোলা যাবে।', 'One Gmail = one account.')}</div>
     <label>${t('mobile')}</label><input id="f_phone" type="tel"><div class="hint">${t('mobileHint')}</div>
     <label>${L('রেফারেল কোড (যদি থাকে)', 'Referral Code (optional)')}</label><input id="f_ref">
-    <label>${t('password')}</label><input id="f_pass" type="password">
-    <label>${t('confirm')}</label><input id="f_confirm" type="password">
+    <label>${t('password')}</label><span class="passWrap"><input id="f_pass" type="password"><button type="button" class="eyeBtn off" onclick="togglePass(this)" aria-label="Show password">👁</button></span>
+    <label>${t('confirm')}</label><span class="passWrap"><input id="f_confirm" type="password"><button type="button" class="eyeBtn off" onclick="togglePass(this)" aria-label="Show password">👁</button></span>
     <button class="btn" style="width:100%" onclick="doRegister()">${t('register')}</button></div>`;
   return `<div class="card" style="max-width:520px;margin:auto"><h2>${t('login')}</h2>
     <label>${t('userOrEmail')}</label><input id="f_id" autocomplete="username">
-    <label>${t('password')}</label><input id="f_pass" type="password">
+    <label>${t('password')}</label><span class="passWrap"><input id="f_pass" type="password"><button type="button" class="eyeBtn off" onclick="togglePass(this)" aria-label="Show password">👁</button></span>
     <button class="btn" style="width:100%" onclick="doLogin()">${t('login')}</button>
     <p><a href="#" onclick="doForgot();return false">${t('forgot')}</a></p></div>`;
 }
@@ -2200,8 +2208,8 @@ function securityHtml() {
   let body = `<div class="chipRow">${btn('password', '🔑 ' + L('পাসওয়ার্ড বদলান', 'Change Password'))}${btn('email', '✉ ' + L('Gmail বদলান', 'Change Gmail'))}${btn('phone', '📱 ' + L('নম্বর বদলান', 'Change Number'))}</div>`;
   if (secKind && secSent) {
     const field = secKind === 'password'
-      ? `<label>${L('নতুন পাসওয়ার্ড', 'New Password')}</label><input id="sec_value" type="password">
-         <label>${L('আবার নতুন পাসওয়ার্ড', 'Confirm New Password')}</label><input id="sec_confirm" type="password">`
+      ? `<label>${L('নতুন পাসওয়ার্ড', 'New Password')}</label><span class="passWrap"><input id="sec_value" type="password"><button type="button" class="eyeBtn off" onclick="togglePass(this)" aria-label="Show password">👁</button></span>
+         <label>${L('আবার নতুন পাসওয়ার্ড', 'Confirm New Password')}</label><span class="passWrap"><input id="sec_confirm" type="password"><button type="button" class="eyeBtn off" onclick="togglePass(this)" aria-label="Show password">👁</button></span>`
       : secKind === 'email'
       ? `<label>${L('নতুন Gmail', 'New Gmail')}</label><input id="sec_value" type="email" placeholder="example@gmail.com">`
       : `<label>${L('নতুন মোবাইল নম্বর', 'New Mobile Number')}</label><input id="sec_value" type="tel" placeholder="01XXXXXXXXX">`;
