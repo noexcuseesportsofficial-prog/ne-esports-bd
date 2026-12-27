@@ -2084,3 +2084,71 @@ render = async function () {
     }
   } catch (e) {}
 };
+
+/* ===== Search player by NE UID (public profile, no contact info) ===== */
+let searchedPlayer = null;
+function playerSearchHtml() {
+  return `<div class="card playerSearch" id="playerSearch">
+    <h3>🔎 ${L('প্লেয়ার খুঁজুন', 'Search Player')}</h3>
+    <div class="searchRow">
+      <input id="playerSearchInput" placeholder="${L('NE UID দিন, যেমন NE-100001', 'Enter NE UID, e.g. NE-100001')}" onkeydown="if(event.key==='Enter')searchPlayer()">
+      <button class="btn small" onclick="searchPlayer()">${L('খুঁজুন', 'Search')}</button>
+    </div>
+    <div class="muted">${L('শুধু নাম, ছবি আর খেলার হিসাব দেখা যাবে — কারো নম্বর বা Gmail দেখা যাবে না।', 'Only name, picture and match record are visible — no phone number or Gmail.')}</div>
+  </div>`;
+}
+async function searchPlayer() {
+  const inp = document.getElementById('playerSearchInput');
+  const key = (inp && inp.value || '').trim();
+  if (!key) return toastErr(L('NE UID দিন', 'Enter an NE UID'));
+  try {
+    const r = await api('/api/player/' + encodeURIComponent(key));
+    searchedPlayer = r.player;
+    page = 'playerProfile'; render(); window.scrollTo(0, 0);
+  } catch (e) { toastErr(e.message); }
+}
+function playerProfileHtml() {
+  const p = searchedPlayer;
+  if (!p) return `<p class="muted">—</p>`;
+  const stat = (icon, val, label) => `<div class="ppStat"><div class="ppIcon">${icon}</div><b>${val}</b><small>${label}</small></div>`;
+  return `<div class="pageHead"><button class="backBtn" onclick="showPage('modes')">←</button><h2>${L('প্লেয়ার প্রোফাইল', 'Player Profile')}</h2></div>
+  <div class="card ppHead">
+    <div class="avatar ppAvatar">${p.avatar ? `<img src="${p.avatar}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : esc((p.name || 'N').slice(0, 1).toUpperCase())}</div>
+    <h2>${esc(p.name)}</h2>
+    <div class="muted">@${esc(p.username)} · UID: ${esc(p.playerId)}</div>
+    <div class="ppBadges"><span class="badge">⭐ ${esc(p.level)} · ${bnNum(p.xp)} XP</span>
+    ${p.globalRank ? `<span class="badge">🏆 ${L('র‍্যাংক', 'Rank')} #${p.globalRank}</span>` : ''}
+    ${p.memberSince ? `<span class="badge">📅 ${L('যোগ দিয়েছেন', 'Joined')} ${esc(p.memberSince)}</span>` : ''}</div>
+    ${p.achievements.length ? `<div>${p.achievements.map(a => `<span class="badge">🏆 ${esc(a)}</span>`).join(' ')}</div>` : ''}
+  </div>
+  <div class="ppGrid">
+    ${stat('🎮', bnNum(p.matches), L('ম্যাচ খেলেছে', 'Matches'))}
+    ${stat('🏆', bnNum(p.wins), L('জয়', 'Wins'))}
+    ${stat('⚡', bnNum(p.kills), L('মোট কিল', 'Total Kills'))}
+    ${stat('🎟', '৳' + bnNum(p.totalEntry), L('মোট এন্ট্রি ফি', 'Total Entry'))}
+    ${stat('💰', '৳' + bnNum(p.totalPrize), L('মোট প্রাইজ জিতেছে', 'Prize Won'))}
+    ${stat('👑', '৳' + bnNum(p.verifiedWinnings), L('ভেরিফাইড আয়', 'Verified Winnings'))}
+  </div>
+  <div class="card"><h3>📋 ${L('সাম্প্রতিক রেজাল্ট', 'Recent Results')}</h3>
+    ${p.recentResults.length ? p.recentResults.map(r => `<div class="participantRow">
+      <span class="rankNum">${r.position === 1 ? '🥇' : r.position === 2 ? '🥈' : r.position === 3 ? '🥉' : r.position}</span>
+      <span>${esc(r.name)} <span class="muted">(${esc(r.mode)})</span></span>
+      <span style="margin-left:auto">${r.kills} kills · <b>৳${r.paid}</b></span></div>`).join('')
+      : `<p class="muted">${L('এখনো কোনো রেজাল্ট নেই।', 'No results yet.')}</p>`}
+  </div>
+  <p class="muted" style="text-align:center">🔒 ${L('এই প্লেয়ারের নম্বর, Gmail ও ব্যালেন্স গোপন রাখা হয়েছে।', "This player's phone, Gmail and balance are kept private.")}</p>`;
+}
+const _renderSearch = render;
+render = async function () {
+  await _renderSearch();
+  try {
+    if (!IS_APP || !me) return;
+    const app = document.getElementById('app'); if (!app) return;
+    if (page === 'playerProfile') { app.innerHTML = playerProfileHtml(); return; }
+    if ((page === 'modes' || page === 'ranking') && !document.getElementById('playerSearch')) {
+      const hero = document.getElementById('proHero');
+      if (hero) hero.insertAdjacentHTML('afterend', playerSearchHtml());
+      else app.insertAdjacentHTML('afterbegin', playerSearchHtml());
+    }
+  } catch (e) {}
+};

@@ -867,6 +867,26 @@ app.post('/api/profile/avatar', auth, wrap(async (req, res) => {
   stateCache = null;
   res.json({ ok: true });
 }));
+/* Public player profile by NE Player ID — NO contact info, NO balance */
+app.get('/api/player/:key', auth, wrap(async (req, res) => {
+  let key = String(req.params.key || '').trim();
+  if (/^\d+$/.test(key)) key = 'NE-' + key;
+  const u = await one('SELECT * FROM users WHERE UPPER(player_id)=UPPER(?) OR username_lc=?', [key, key.toLowerCase()]);
+  if (!u || u.status !== 'active') return res.status(404).json({ error: 'Player not found / এই UID-তে কোনো প্লেয়ার পাওয়া যায়নি' });
+  const entryAgg = await one('SELECT COUNT(*) AS c, COALESCE(SUM(entry_total),0) AS s FROM entries WHERE user_id=?', [u.id]);
+  const prizeAgg = await one("SELECT COALESCE(SUM(amount),0) AS s FROM transactions WHERE user_id=? AND type IN ('prize','kill') AND status='completed'", [u.id]);
+  const rankRow = await one('SELECT COUNT(*) AS c FROM users WHERE verified_winnings > ?', [u.verified_winnings]);
+  const recent = await q(`SELECT t.name, t.mode, e.position, e.kills, e.paid FROM entries e
+    JOIN tournaments t ON t.id=e.tournament_id WHERE e.user_id=? AND e.position IS NOT NULL ORDER BY e.id DESC LIMIT 10`, [u.id]);
+  res.json({ player: {
+    playerId: u.player_id, name: u.name, username: u.username, avatar: u.avatar || '',
+    level: levelOf(u.xp), xp: u.xp, matches: u.matches, kills: u.kills, wins: u.wins,
+    verifiedWinnings: u.verified_winnings, totalEntry: Number(entryAgg.s), joinedMatches: Number(entryAgg.c),
+    totalPrize: Number(prizeAgg.s), globalRank: u.verified_winnings > 0 ? Number(rankRow.c) + 1 : null,
+    achievements: achievements(u), memberSince: String(u.created_at || '').slice(0, 10),
+    recentResults: recent.map(r => ({ name: r.name, mode: r.mode, position: r.position, kills: r.kills, paid: r.paid }))
+  } });
+}));
 app.get('/api/notifications', auth, wrap(async (req, res) => {
   const since = Number(req.query.since) || 0;
   const rows = await q('SELECT * FROM notifications WHERE user_id=? AND id>? ORDER BY id DESC LIMIT 50', [req.user.id, since]);
